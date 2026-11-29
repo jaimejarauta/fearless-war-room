@@ -42,6 +42,18 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
     """Rank champions to ban by expected logit gain = opp pick prob x (champion strength + opp comfort)."""
     n, base, cnt, win = _usage(records, opp_team, last_n, since)
     roles = champion_roles(records)
+    # my team's own record against each champion (it on the opposing side): a champion we already beat is a worse ban
+    my_n, my_base, faced, my_win_vs = 0, 0.5, Counter(), Counter()
+    my_games = team_games(records, my_team, last_n=last_n, since=since) if my_team else []
+    if my_games:
+        my_n = len(my_games)
+        my_base = sum(1 for r, s in my_games if r["winner_side"] == s) / my_n
+        for r, s in my_games:
+            won = r["winner_side"] == s
+            for d in r["draft"]:
+                if d["action"] == "pick" and d["side"] != s:
+                    faced[d["champion"]] += 1
+                    my_win_vs[d["champion"]] += won
     rows = []
     for c, k in cnt.items():
         if c in unavailable or k < 3:  # too few games to call a habit
@@ -49,9 +61,11 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
         p_pick = shrink(k, n, 0.0, 4.0)
         comfort = _logit(shrink(win[c], k, base, 6.0)) - _logit(base)
         strength = model.champion_effect(c)
-        gain = p_pick * (strength + comfort)
+        # how much worse (logit) my team does when facing it, shrunk toward my base rate: this team-specific term
+        my_threat = (_logit(my_base) - _logit(shrink(my_win_vs[c], faced[c], my_base, 6.0))) if my_n else 0.0
+        gain = p_pick * (strength + comfort + my_threat)
         rows.append({"champion": c, "role": roles.get(c), "opp_pick_rate": k / n if n else 0, "opp_games": k,
-                     "opp_sample": n, "opp_win_rate": win[c] / k, "model_strength": strength,
+                     "opp_sample": n, "opp_win_rate": win[c] / k, "model_strength": strength, "my_threat": my_threat, "my_faced": faced[c],
                      "expected_logit_gain": gain, "win_prob_gain_pp": 100 * 0.25 * gain,
                      "why": f"{opp_team_name(model, opp_team)} pick it in {k}/{n} games and win {win[c]}/{k} with it."})
     rows = [r for r in rows if r["expected_logit_gain"] > 0]  # never suggest a ban the model scores as harmful
@@ -116,6 +130,7 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
     if 1 in g and 3 in g and g[3]["games"] >= 5:
         add("fearless", f"In Fearless game 3 they win {g[3]['win']['k']}/{g[3]['win']['n']} "
             f"vs {g[1]['win']['k']}/{g[1]['win']['n']} in game 1: "
-            + ("their pool holds up." if g[3]["win"]["p"] >= g[1]["win"]["p"] else "their pool thins out."),
+            + ("their pool holds up." if g[3]["win"]["p"] >= g[1]["win"]["p"] else "their pool thins out.")
+            + " (Game 3 only exists if the series was not a sweep, so this compares different series.)",
             g[3]["games"])
     return out

@@ -13,9 +13,12 @@ def picks_of(game: dict, side: str | None = None) -> list[str]:
     return [d["champion"] for d in game["draft"] if d["action"] == "pick" and (side is None or d["side"] == side)]
 
 
-def detect_fearless(games: list[dict]) -> bool:
-    """A series (>=3 games) is Fearless if no champion is picked twice by anyone."""
-    if len(games) < 3:
+def detect_fearless(games: list[dict], min_games: int = 3) -> bool:
+    """A series (>=``min_games`` games) is Fearless if no champion is picked twice by anyone.
+
+    Default 3 is conservative; the scouting profile passes 2 so 2-0 sweeps are not dropped
+    (they are real Fearless games; 2 games without a repeat is weaker evidence than 3)."""
+    if len(games) < min_games:
         return False
     seen: set[str] = set()
     for g in games:

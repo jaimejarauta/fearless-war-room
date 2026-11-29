@@ -133,7 +133,7 @@ def fearless_profile(records, team_id) -> dict:
     rows = defaultdict(lambda: {"games": 0, "wins": 0, "new_champs": 0, "picks": 0, "pick_counter": Counter()})
     n_series = 0
     for sid, gl in idx.items():
-        if not detect_fearless(gl):
+        if not detect_fearless(gl, min_games=2):  # 2-0 sweeps count too
             continue
         if not any(g[s]["team_id"] == team_id for g in gl for s in ("blue", "red")):
             continue
@@ -157,7 +157,7 @@ def fearless_profile(records, team_id) -> dict:
         out.append({"game": gnum, "games": r["games"], "win": rate(r["wins"], r["games"]),
                     "top_picks": [{"champion": c, "count": v} for c, v in r["pick_counter"].most_common(6)],
                     "distinct_picks": len(r["pick_counter"])})
-    return {"fearless_series": n_series, "by_game": out}
+    return {"fearless_series": n_series, "by_game": out, "includes_sweeps": True}
 
 
 def macro(records, team_id, patch=None, last_n=None, side=None) -> dict:

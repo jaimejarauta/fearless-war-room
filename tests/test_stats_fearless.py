@@ -58,3 +58,24 @@ def test_scout_ban_rate_never_exceeds_one_with_partial_ban_feeds():
     recs = [g(10)] + [g(3) for _ in range(5)]
     out = scout.dossier(recs, "1")  # must not raise in wilson()
     assert out["ban_games"] == 1
+
+
+def test_fearless_profile_counts_two_game_sweeps():
+    from warroom import scout
+
+    def g(sid, n, bp, rp):
+        d = [{"action": "pick", "side": "blue", "champion": c} for c in bp] + [{"action": "pick", "side": "red", "champion": c} for c in rp]
+        return {"series_id": sid, "game_in_series": n, "draft": d, "blue": {"team_id": "1"}, "red": {"team_id": "2"}, "winner_side": "blue",
+                "patch": "1", "date": "2026-01-01", "players": {"blue": [], "red": []}}
+    recs = [g("s", 1, "ab", "cd"), g("s", 2, "ef", "gh")]
+    assert scout.fearless_profile(recs, "1")["fearless_series"] == 1
+
+
+def test_ban_recommendation_depends_on_my_team(core, records):
+    from warroom import recommend
+
+    teams = [t["id"] for t in core.meta()["teams"]]
+    opp = teams[0]
+    outs = [recommend.recommend_bans(records, core.model, t, opp, set(), last_n=None, top_k=50) for t in teams[1:]]
+    gains = [{r["champion"]: round(r["expected_logit_gain"], 9) for r in o} for o in outs]
+    assert any(g != gains[0] for g in gains[1:])  # not identical for every team facing the same opponent
