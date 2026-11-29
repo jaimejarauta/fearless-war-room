@@ -45,3 +45,16 @@ def test_soft_fearless_locks_nothing():
     s = FearlessSeries(hard=False)
     s.record_game(["Ahri"], ["Azir"])
     assert s.available("Ahri")
+
+
+def test_scout_ban_rate_never_exceeds_one_with_partial_ban_feeds():
+    from warroom import scout
+
+    def g(n_ban):
+        d = [{"action": "ban", "side": ("blue", "red")[i % 2], "champion": "Ahri" if i == 0 else f"C{i}"} for i in range(n_ban)]
+        d += [{"action": "pick", "side": "blue", "champion": "Vi"}]
+        return {"draft": d, "blue": {"team_id": "1"}, "red": {"team_id": "2"}, "winner_side": "blue", "patch": "1", "date": "2026-01-01",
+                "players": {"blue": [], "red": []}}
+    recs = [g(10)] + [g(3) for _ in range(5)]
+    out = scout.dossier(recs, "1")  # must not raise in wilson()
+    assert out["ban_games"] == 1

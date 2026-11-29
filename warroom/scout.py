@@ -52,7 +52,8 @@ def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) ->
     wins = sum(1 for r, s in games if r["winner_side"] == s)
     base = wins / n if n else 0.5
     # Some feeds miss ban events. Ban rates use only games with all 10 bans recorded as denominator.
-    n_ban = sum(1 for r, _ in games if sum(1 for d in r["draft"] if d["action"] == "ban") == 10)
+    full_ban = {id(r) for r, _ in games if sum(1 for d in r["draft"] if d["action"] == "ban") == 10}
+    n_ban = len(full_ban)
     picks, bans_by, bans_against = Counter(), Counter(), Counter()
     pick_w = Counter()
     phase1_ban_slots = Counter()
@@ -66,6 +67,8 @@ def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) ->
             if d["action"] == "pick" and d["side"] == s:
                 picks[d["champion"]] += 1
                 pick_w[d["champion"]] += won
+            elif id(r) not in full_ban:
+                continue  # numerator and denominator must cover the same games
             elif d["action"] == "ban" and d["side"] == s:
                 bans_by[d["champion"]] += 1
             elif d["action"] == "ban" and d["side"] == opp:

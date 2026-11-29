@@ -28,10 +28,14 @@ except ImportError:  # pragma: no cover
 CHAMPS = ["Aatrox", "Ahri", "Azir", "Corki", "Jhin", "Leona", "Rell", "Sejuani", "Vi", "Xin Zhao", "Gnar", "Rumble",
           "Taliyah", "Viktor", "Varus", "Ezreal", "Rakan", "Nautilus", "Wukong", "Sion", "Jayce", "Ambessa",
           "Orianna", "Kai'Sa", "Braum", "Alistar", "Skarner", "Yone", "Ashe", "Miss Fortune",
-          "Lulu", "Karma", "Zed", "Irelia", "Kalista", "Draven", "Thresh", "Lee Sin", "Nidalee", "Syndra"]
-ROLE_POOLS = [CHAMPS[0:3] + CHAMPS[10:12] + CHAMPS[19:21], CHAMPS[7:10] + CHAMPS[18:19] + CHAMPS[26:27],
+          "Lulu", "Karma", "Zed", "Irelia", "Kalista", "Draven", "Thresh", "Lee Sin", "Nidalee", "Syndra",
+          "Camille", "Renekton", "Jax", "Poppy", "Maokai", "Elise", "Vex", "Ryze", "Sylas", "Ziggs",
+          "Jinx", "Tristana", "Caitlyn", "Xayah", "Senna", "Pyke", "Bard", "Zyra", "Morgana", "Blitzcrank"]
+_EXTRA = [CHAMPS[40 + i * 4: 44 + i * 4] for i in range(5)]  # 4 more per role: 60 champions, enough for 3 locked games + a 4th
+_BASE_POOLS = [CHAMPS[0:3] + CHAMPS[10:12] + CHAMPS[19:21], CHAMPS[7:10] + CHAMPS[18:19] + CHAMPS[26:27],
               CHAMPS[1:3] + CHAMPS[12:14] + CHAMPS[22:23] + CHAMPS[25:26], CHAMPS[3:5] + CHAMPS[14:16] + CHAMPS[23:24] + CHAMPS[28:30],
               CHAMPS[5:7] + CHAMPS[16:18] + CHAMPS[24:26]]
+ROLE_POOLS = [p + e for p, e in zip(_BASE_POOLS, _EXTRA)]
 TEAMS = [("1", "Alpha Esports"), ("2", "Bravo Gaming"), ("3", "Charlie Club"), ("4", "Delta Five"),
          ("5", "Echo Prime"), ("6", "Foxtrot FC")]
 PLAYERS = {t: [f"{n[:3]}{i}" for i in range(5)] for t, n in TEAMS}

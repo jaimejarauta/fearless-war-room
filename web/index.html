@@ -81,7 +81,8 @@ async function init(){
   if(c9){$('#d_blue').value=c9.id;$('#d_red').selectedIndex=META.teams.findIndex(t=>t.id!=c9.id)}
   $('#s_team').selectedIndex=c9?META.teams.findIndex(t=>t.id!=c9.id):0;
   $('#s_go').onclick=scout;scout();
-  ['d_blue','d_red','d_me','d_first'].forEach(i=>$('#'+i).onchange=()=>{ST.locked=[];ST.draft=[];ST.games=[];refresh()});
+  ['d_blue','d_red'].forEach(i=>$('#'+i).onchange=()=>{ST.locked=[];ST.draft=[];ST.games=[];refresh()});
+  ['d_me','d_first'].forEach(i=>$('#'+i).onchange=()=>{ST.draft=[];refresh()}); // sides/first pick swap between games: keep Fearless locks and history
   $('#d_q').oninput=renderChamps;
   $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{ST.draft=[];refresh()};
   $('#d_next').onclick=()=>{if(ST.draft.length<20||ST.games.length>=4)return;ST.locked=[...new Set([...ST.locked,...ST.draft.filter(s=>s.action=='pick').map(s=>s.champion)])];ST.games.push(ST.draft.length);ST.draft=[];refresh()};

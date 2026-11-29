@@ -1,7 +1,7 @@
 # GRID data access (checked 2026-11-29)
 
 ## Short answer
-No API key and no GRID registration are needed for the hackathon. Cloud9 published the official data as a **public GitHub repo**: https://github.com/cloud9esports/stl-hackathon-2026-grid-starter (linked from the Resources tab as "Official Esports Data GRID Hackathon Data Access"). Joining the hackathon on Devpost is only needed for submitting and for the JetBrains trial codes. The full GRID API docs (https://docs.grid.gg/public/documentation) are linked as optional reference; the starter repo is what the hackathon actually distributes. Rules say GRID data is optional in every category.
+No API key and no separate GRID account are needed for the hackathon. Cloud9 published the official data as a **public GitHub repo**: https://github.com/cloud9esports/stl-hackathon-2026-grid-starter (linked from the Resources tab as "Official Esports Data GRID Hackathon Data Access"). The data licence grants use rights to eligible, registered hackathon participants, so register on Devpost before using it (this also gives you submission access and the JetBrains trial codes); public GitHub visibility alone is not a licence grant. The full GRID API docs (https://docs.grid.gg/public/documentation) are linked as optional reference; the starter repo is what the hackathon actually distributes. Rules say GRID data is optional in every category.
 
 ## What is in the repo (about 1.4 GB, no file over 3 MB, zstd JSON Lines)
 | Folder | Content | Files |

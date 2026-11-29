@@ -116,5 +116,6 @@ def test_no_licensed_data_tracked_in_git():
     assert res.returncode == 0, "git ls-files failed: cannot verify the licence guard"
     files = res.stdout.split()
     bad = [f for f in files if f.lower().endswith((".zst", ".jsonl", ".parquet", ".sqlite", ".duckdb", ".csv"))
-           or f.startswith(("meta/", "lol/", "val/", "stl-"))]
+           or f.endswith(("ids.txt",)) or "records.json" in f
+           or f.startswith(("meta/", "lol/", "val/", "stl-", "export/", "cache/"))]
     assert bad == []

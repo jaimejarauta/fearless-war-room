@@ -82,6 +82,8 @@ C_GRID = (0.01, 0.03, 0.1, 0.3, 1.0)
 def select_C(X: np.ndarray, y: np.ndarray, val_frac: float = 0.25) -> float:
     """Pick L2 strength on the most recent slice of the training data (chronological, no peeking)."""
     cut = int(len(y) * (1 - val_frac))
+    if len(set(y[:cut])) < 2:  # tiny/one-sided slice: cannot tune, use a moderate default
+        return 0.1
     best, best_ll = C_GRID[0], 9e9
     for C in C_GRID:
         m = LogisticRegression(C=C, max_iter=2000).fit(X[:cut], y[:cut])
