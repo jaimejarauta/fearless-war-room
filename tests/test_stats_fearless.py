@@ -79,3 +79,11 @@ def test_ban_recommendation_depends_on_my_team(core, records):
     outs = [recommend.recommend_bans(records, core.model, t, opp, set(), last_n=None, top_k=50) for t in teams[1:]]
     gains = [{r["champion"]: round(r["expected_logit_gain"], 9) for r in o} for o in outs]
     assert any(g != gains[0] for g in gains[1:])  # not identical for every team facing the same opponent
+
+
+def test_plan_depth_counts_whole_pool_not_the_top_five(core, records):
+    from warroom import recommend
+    a, b = [t["id"] for t in core.meta()["teams"][:2]]
+    plan = recommend.plan_series(records, core.model, a, b, per_role=1)
+    for v in plan["roles"].values():
+        assert len(v["options"]) <= 1 and v["depth"] >= sum(1 for o in v["options"] if o["role_games"] >= 2)

@@ -101,7 +101,7 @@ td.n,th.n{text-align:right;padding:4px 14px 4px 8px}td.n:last-child,th.n:last-ch
   <div class="controls">
     <label>Our team<select id="p_me"></select></label>
     <label>Opponent<select id="p_opp"></select></label>
-    <button class="btn" id="p_go">Plan series</button><span class="note" id="p_note">Champions already locked on the Draft board are left out.</span>
+    <button class="btn" id="p_go">Plan series</button><span class="note" id="p_note">Locks from the Draft board apply when it holds the same matchup.</span>
   </div>
   <div id="p_out" class="empty" style="max-width:960px">Pick both teams and plan the series.</div>
 </section>
@@ -110,7 +110,7 @@ td.n,th.n{text-align:right;padding:4px 14px 4px 8px}td.n:last-child,th.n:last-ch
     <label>Blue<select id="d_blue"></select></label><label>Red<select id="d_red"></select></label>
     <label>We are<select id="d_me"><option value="blue">blue</option><option value="red">red</option></select></label>
     <label>First selection<select id="d_first"><option value="blue">blue</option><option value="red">red</option></select></label>
-    <button class="btn quiet" id="d_undo">Undo</button><button class="btn quiet" id="d_reset">Reset game</button><button class="btn" id="d_next">Lock game, next</button>
+    <button class="btn quiet" id="d_swap">Swap sides</button><button class="btn quiet" id="d_undo">Undo</button><button class="btn quiet" id="d_reset">Reset game</button><button class="btn" id="d_next">Lock game, next</button>
   </div>
   <div class="strip" id="order"></div>
   <div class="cols">
@@ -129,10 +129,10 @@ td.n,th.n{text-align:right;padding:4px 14px 4px 8px}td.n:last-child,th.n:last-ch
 <script>
 const $=s=>document.querySelector(s), api=(p,b)=>fetch(p,b?{method:'POST',body:JSON.stringify(b)}:{}).then(r=>r.json());
 const pct=(x,d=0)=>(100*x).toFixed(d)+'%';
-let META,ST={draft:[],locked:[],games:[]},REQ=0,BUSY=false;
+let META,ST={draft:[],locked:[],games:[]},REQ=0,PREQ=0,BUSY=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rateBar=r=>`<div class="bar" title="${r.k}/${r.n}, 95% CI ${pct(r.lo)} to ${pct(r.hi)}"><i style="width:${r.p*100}%"></i><u style="left:${r.lo*100}%;width:${(r.hi-r.lo)*100}%"></u></div>`;
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');if(b.dataset.t=='model'&&!$('#m_out').dataset.done){$('#m_out').dataset.done=1;loadModel()}if(b.dataset.t=='plan')plan()});
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');if(b.dataset.t=='model'&&!$('#m_out').dataset.done)loadModel()if(b.dataset.t=='plan')plan()});
 async function init(){
   META=await api('/api/meta');
   $('#src').innerHTML=`<i></i>${esc(META.source)}, ${META.games} games, ${META.first_date} to ${META.last_date}`;
@@ -145,6 +145,7 @@ async function init(){
   $('#s_go').onclick=scout;$('#p_go').onclick=plan;scout();
   ['d_blue','d_red'].forEach(i=>$('#'+i).onchange=()=>{ST.locked=[];ST.draft=[];ST.games=[];refresh()});
   ['d_me','d_first'].forEach(i=>$('#'+i).onchange=()=>{ST.draft=[];refresh()}); // sides/first pick swap between games: keep Fearless locks and history
+  $('#d_swap').onclick=()=>{const b=$('#d_blue').value;$('#d_blue').value=$('#d_red').value;$('#d_red').value=b;$('#d_me').value=FLIP[$('#d_me').value];ST.draft=[];refresh()}; // next game: sides swap, Fearless locks stay
   $('#d_q').oninput=renderChamps;
   $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{ST.draft=[];refresh()};
   $('#d_next').onclick=()=>{if(ST.draft.length<20||ST.games.length>=4)return;ST.locked=[...new Set([...ST.locked,...ST.draft.filter(s=>s.action=='pick').map(s=>s.champion)])];ST.games.push(ST.draft.length);ST.draft=[];refresh()};
@@ -168,10 +169,10 @@ async function scout(){
     <div class="stat"><b>${d.wins}-${d.games-d.wins}</b><span>record in window</span></div>
     <div class="stat"><b>${el??'-'}</b><span>Elo</span></div>
     <div class="stat"><b>${f.fearless_series}</b><span>Fearless series seen</span></div></div>
-   <div class="cols"><div class="panel"><h2>What to prepare for</h2>${r.insights.map(i=>`<div class="finding ${i.kind}"><span>${esc(i.text)}</span><small>n=${i.n}</small></div>`).join('')||'<div class="empty">Not enough games for a reliable pattern.</div>'}
-      <h3>By side</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
+   <div class="cols"><div class="panel"><h2>What to prepare for <span class="note">(window and side filter above)</span></h2>${r.insights.map(i=>`<div class="finding ${i.kind}"><span>${esc(i.text)}</span><small>n=${i.n}</small></div>`).join('')||'<div class="empty">Not enough games for a reliable pattern.</div>'}
+      <h3>By side (last games of the window, both sides)</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
       <h3>By patch</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
-    <div class="panel"><h2>Picks</h2>${tbl(d.picks,true)}<h3>First-pick champions</h3>${tbl(d.first_pick)}</div>
+    <div class="panel"><h2>Picks</h2>${tbl(d.picks,true)}<h3>Opening pick of the game</h3>${tbl(d.first_pick)}</div>
     <div class="panel"><h2>Bans they make</h2>${tbl(d.bans_by)}<h3>Bans against them</h3>${tbl(d.bans_against)}</div>
     <div class="panel"><h2>First objectives</h2><div class="kpi">${kp('First blood',m.first_blood)}${kp('Dragon',m.first_dragon)}${kp('Herald',m.first_herald)}${kp('Grubs',m.first_grub)}${kp('Tower',m.first_tower)}${kp('Baron',m.first_baron)}</div>
      <h3>Drafting by Fearless game number (2-0 sweeps included)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks}</td><td>${g.top_picks.slice(0,3).map(p=>esc(p.champion)+' '+p.count).join(', ')}</td></tr>`).join('')}</table>
@@ -180,11 +181,14 @@ async function scout(){
 async function plan(){
   const me=$('#p_me').value,opp=$('#p_opp').value;
   if(me==opp){$('#p_out').className='empty';$('#p_out').textContent='Choose two different teams.';return}
-  const r=await api('/api/plan',{my_team:me,opp_team:opp,locked:ST.locked});
+  const same=(me==$('#d_blue').value&&opp==$('#d_red').value)||(me==$('#d_red').value&&opp==$('#d_blue').value);
+  const locked=same?ST.locked:[],my=++PREQ;
+  const r=await api('/api/plan',{my_team:me,opp_team:opp,locked});
+  if(my!=PREQ)return;
   if(r.error){$('#p_out').className='empty';$('#p_out').textContent=r.error;return}
   $('#p_out').className='';
-  $('#p_out').innerHTML=`<table><tr><th>Role</th><th>Best options, strongest first</th><th>Depth</th></tr>`+Object.entries(r.roles).map(([role,v])=>`<tr><td><b>${role}</b></td><td>${v.options.map(o=>`<div title="${esc(o.why)}" style="margin:2px 0"><b>${esc(o.champion)}</b> <span class="${o.window=='early'?'win-early':'win-hold'}">${o.window=='early'?'play early':'hold for games 3 to 5'}</span> <span class="note">${pct(o.opp_contest)} contested, score ${o.score.toFixed(2)}</span></div>`).join('')||'<span class="note">no history</span>'}${v.warning?`<div class="note">${esc(v.warning)}</div>`:''}</td><td class="n">${v.depth}</td></tr>`).join('')+`</table>
-   <p class="note">Contested means the opponent picked it in at least 10% of their recent games. In hard Fearless a champion either side plays is gone for the rest of the series, so contested ones are spent first and uncontested ones are the reserve. Hover a champion for the reasoning.</p>`;
+  $('#p_out').innerHTML=`<p class="note">${esc(META.teams.find(t=>t.id==me).name)} against ${esc(META.teams.find(t=>t.id==opp).name)}; ${locked.length?locked.length+' locked champions left out':'no locks applied (the Draft board series is a different matchup)'}.</p><table><tr><th>Role</th><th>Best options, strongest first</th><th class="n">Champions with 2+ games</th></tr>`+Object.entries(r.roles).map(([role,v])=>`<tr><td><b>${role}</b></td><td>${v.options.map(o=>`<div style="margin:4px 0"><b>${esc(o.champion)}</b> <span class="${o.window=='early'?'win-early':'win-hold'}">${o.window=='early'?'play early':'less contested: hold for 3 to 5'}</span> <span class="note">opp. ${pct(o.opp_contest)}, score ${o.score.toFixed(2)}.</span> <span class="note">${esc(o.why)}</span></div>`).join('')||'<span class="note">no history</span>'}${v.warning?`<div class="note">${esc(v.warning)}</div>`:''}</td><td class="n">${v.depth}</td></tr>`).join('')+`</table>
+   <p class="note">Contested means the opponent picked it in at least 10% of their recent games. In hard Fearless a champion either side plays is gone for the rest of the series, so contested ones are spent first and the others kept as reserve. The score combines the model's champion effect with our results on it; it does not simulate the opponent's replies.</p>`;
 }
 const FLIP={blue:'red',red:'blue'};const slots=()=>META.draft_order.map(s=>$('#d_first').value=='blue'?s:{...s,side:FLIP[s.side]});
 function renderOrder(){
@@ -199,7 +203,8 @@ function add(c){const s=slots()[ST.draft.length];if(!s||BUSY||ST.draft.some(x=>x
 async function refresh(){
   renderOrder();renderChamps();BUSY=true;const my=++REQ;
   const body={blue_team:$('#d_blue').value,red_team:$('#d_red').value,my_side:$('#d_me').value,first_selection:$('#d_first').value,draft:ST.draft,locked:ST.locked};
-  const r=await api('/api/draft',body);if(my!=REQ)return;BUSY=false;if(r.error){$('#recs').textContent=r.error;return}
+  let r;try{r=await api('/api/draft',body)}catch(e){r={error:'Request failed: '+e.message}}
+  if(my!=REQ)return;BUSY=false;if(r.error){$('#recs').className='empty';$('#recs').textContent=r.error;return}
   $('#d_next').disabled=ST.draft.length<20||ST.games.length>=4;
   const p=r.prediction.blue_win;$('#g_b').style.width=p*100+'%';$('#g_r').style.width=(1-p)*100+'%';$('#g_b').textContent='Blue '+pct(p,1);$('#g_r').textContent='Red '+pct(1-p,1);
   $('#drv').innerHTML=r.prediction.drivers.slice(0,8).map(d=>`<div class="drv"><span>${esc(d.name)}</span><span class="${d.logit>=0?'pos':'neg'}">${d.logit>=0?'+':''}${d.logit.toFixed(2)} ${d.logit>=0?'blue':'red'}</span></div>`).join('')||'<div class="empty">No picks yet.</div>';
@@ -215,7 +220,8 @@ async function refresh(){
   $('#pool').innerHTML=h.error?'':Object.entries(h.health).map(([role,v])=>`<div style="margin:2px 0"><b>${role}</b> ${pct(v.pinch)} gone: ${v.top5.map(c=>`<span class="tag ${v.locked.includes(c)?'lock':''}">${esc(c)}</span>`).join('')}</div>`).join('')+'<div class="note">Struck through: their most-played champions already locked by Fearless.</div>';
 }
 async function loadModel(){
-  const b=await api('/api/backtest');
+  const b=await api('/api/backtest');if(b.error){$('#m_out').textContent=b.error;return}
+  $('#m_out').dataset.done=1;
   const row=(n,m)=>`<tr><td>${n}</td><td class="n">${m.log_loss.toFixed(4)}</td><td class="n">${m.brier.toFixed(4)}</td><td class="n">${pct(m.accuracy,1)}</td></tr>`;
   $('#m_out').className='';
   $('#m_out').innerHTML=`<h2>Out-of-time backtest</h2><p class="note">Trained on ${b.train_games} games up to ${b.train_until}, tested on the next ${b.test_games} (from ${b.test_from}). Elo uses earlier games only. Lower log loss and Brier is better.</p>

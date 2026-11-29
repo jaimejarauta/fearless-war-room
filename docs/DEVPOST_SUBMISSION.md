@@ -5,12 +5,12 @@
 **Tagline:** Evidence-backed opponent scouting and a Fearless Draft organiser with a live, explainable win probability.
 
 ## Text description (features and functionality)
-Fearless War Room turns the official GRID League of Legends feeds (745 series, 1,697 games across LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
+Fearless War Room turns the official GRID League of Legends feeds (745 feeds, 1,697 games across LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
 
 - **Scout:** insights that each cite their sample size and a 95% interval, pick and ban tables, tendencies split by side and by patch, first-objective rates with median times, role-aware player pools, and a Fearless profile by game number (2-0 sweeps included).
 - **Series plan:** for a best-of-5, which champions to spend early because the opponent contests them, and which to hold for games 3 to 5. Flags roles where our pool is too shallow for five games.
 - **Draft board:** the 20-step draft, a live win probability with its drivers, ban and pick suggestions that use our own record against each champion, and a Fearless tracker that locks picks across games.
-- **Model check:** out-of-time backtest against Elo and base-rate baselines. The draft adds no measurable gain over a tuned Elo + side baseline (+0.0017 log loss, 95% CI -0.014 to +0.020), and the UI says so.
+- **Model check:** out-of-time backtest against Elo and base-rate baselines. The draft adds no measurable gain over a tuned Elo + side baseline (0.0017 lower log loss on this split, 95% CI -0.014 to +0.020), and the UI says so.
 
 It answers the two coaching questions in the brief: "what pick/ban tendencies repeat for this opponent?" and "how does their draft shift in Fearless games 3 to 5?".
 

@@ -98,15 +98,14 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
             window = "early" if contest >= 0.10 else "hold"
             why = (f"{opp_team_name(model, opp_team)} take it in {opp_cnt[c]}/{opp_n} games, so it may be gone after game 1 or 2."
                    if window == "early" else
-                   f"{opp_team_name(model, opp_team)} take it in {opp_cnt[c]}/{opp_n} games: it should still be open in games 3 to 5.")
+                   f"{opp_team_name(model, opp_team)} take it in only {opp_cnt[c]}/{opp_n} games, so it is less likely to be taken before games 3 to 5.")
             rows.append({"champion": c, "role_games": k, "my_games": cnt[c], "my_win": win[c], "score": score,
                          "opp_contest": contest, "window": window,
                          "why": f"{why} We have {k} games on it by this role, won {win[c]}/{cnt[c]} overall."})
         rows.sort(key=lambda r: -r["score"])
-        rows = rows[:per_role]
-        deep = sum(1 for r in rows if r["role_games"] >= 2)
-        plan[role] = {"options": rows, "depth": deep,
-                      "warning": f"Only {deep} champion(s) with 2+ games: a best-of-5 will force off-pool picks." if deep < 3 else None}
+        deep = sum(1 for r in rows if r["role_games"] >= 2)  # whole unlocked pool, before truncating
+        plan[role] = {"options": rows[:per_role], "depth": deep,
+                      "warning": f"Only {deep} champion(s) with 2+ games here: a best-of-5 may need off-pool picks." if deep < 5 else None}
     return {"my_team": my_team, "opp_team": opp_team, "roles": plan}
 
 
@@ -167,7 +166,7 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
     if 1 in g and 3 in g and g[3]["games"] >= 5:
         add("fearless", f"In Fearless game 3 they win {g[3]['win']['k']}/{g[3]['win']['n']} "
             f"vs {g[1]['win']['k']}/{g[1]['win']['n']} in game 1: "
-            + ("their pool holds up." if g[3]["win"]["p"] >= g[1]["win"]["p"] else "their pool thins out.")
-            + " (Game 3 only exists if the series was not a sweep, so this compares different series.)",
+            + ("game 3 is not worse for them. " if g[3]["win"]["p"] >= g[1]["win"]["p"] else "game 3 is worse for them. ")
+            + "Game 3 only exists if the series was not a sweep, so these are different sets of series.",
             g[3]["games"])
     return out

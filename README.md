@@ -1,6 +1,6 @@
 # Fearless War Room
 
-Pre-series scouting and a Fearless draft planner for League of Legends coaches, built on the official GRID data (745 series, 1,697 games, LCK/LEC/LTA/LCS 2025-26). Entry for the Cloud9 x JetBrains hackathon, category 2.
+Pre-series scouting and a Fearless draft planner for League of Legends coaches, built on the official GRID data (745 feeds, 1,697 games after rollbacks and invalid sessions are dropped, LCK/LEC/LTA/LCS 2025-26). Entry for the Cloud9 x JetBrains hackathon, category 2.
 
 ![Scout screen on synthetic demo data](docs/img/scout.png)
 
@@ -48,7 +48,7 @@ warroom serve      # http://127.0.0.1:8780
 | Elo + side (regularisation tuned the same way) | 0.6474 | 0.2266 | 65.3% |
 | Elo + side + draft (this tool) | 0.6457 | 0.2266 | 63.1% |
 
-Draft adds +0.0017 log loss per game over a equally tuned Elo + side, 95% bootstrap CI -0.0141 to +0.0198: **no measurable gain** on this data. The UI also reports log loss when only the first 0 to 10 picks are visible (the live case); bans are not model inputs, so the gauge moves on picks. Team strength dominates a single game; the tool's value is the evidence-backed scouting, the Fearless handling and an explainable view of the draft, not a claimed predictive edge.
+The draft model scores 0.0017 lower log loss per game than an equally tuned Elo + side model, with a 95% bootstrap interval of -0.0141 to +0.0198, which spans zero: **no measurable gain** on this data. The UI also reports log loss when only the first 0 to 10 picks are visible (the live case); bans are not model inputs, so the gauge moves on picks. Team strength dominates a single game; the tool's value is the evidence-backed scouting, the Fearless handling and an explainable view of the draft, not a claimed predictive edge.
 
 ## Limits
 
