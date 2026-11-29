@@ -96,12 +96,12 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
             score = model.champion_effect(c) + comfort
             contest = opp_cnt[c] / opp_n
             window = "early" if contest >= 0.10 else "hold"
-            why = (f"{opp_team_name(model, opp_team)} take it in {opp_cnt[c]}/{opp_n} games, so it may be gone after game 1 or 2."
-                   if window == "early" else
-                   f"{opp_team_name(model, opp_team)} take it in only {opp_cnt[c]}/{opp_n} games, so it is less likely to be taken before games 3 to 5.")
+            who = opp_team_name(model, opp_team)
+            why = (f"{who} picked it in {opp_cnt[c]}/{opp_n}; may be gone after game 1 or 2." if window == "early"
+                   else f"{who} picked it in {opp_cnt[c]}/{opp_n}; less likely to be taken before game 3.")
             rows.append({"champion": c, "role_games": k, "my_games": cnt[c], "my_win": win[c], "score": score,
                          "opp_contest": contest, "window": window,
-                         "why": f"{why} We have {k} games on it by this role, won {win[c]}/{cnt[c]} overall."})
+                         "why": f"{why} Ours: {k} {'game' if k == 1 else 'games'} in this role, {win[c]}/{cnt[c]} won overall."})
         rows.sort(key=lambda r: -r["score"])
         deep = sum(1 for r in rows if r["role_games"] >= 2)  # whole unlocked pool, before truncating
         plan[role] = {"options": rows[:per_role], "depth": deep,
