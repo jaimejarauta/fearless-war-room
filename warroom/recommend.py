@@ -77,34 +77,49 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
                 last_n: int | None = 40, per_role: int = 5) -> dict:
     """Series-level Fearless plan: which of our champions to spend early and which to hold for games 3-5.
 
-    A champion the opponent contests is lost to us the moment they pick it in an earlier game, so we play it
-    first or accept losing it; one they rarely touch will still be there later, so it is the reserve.
+    A champion the opponent contests is lost to us once they pick it in an earlier game, so we play it first
+    or accept losing it; one they rarely touch will still be there later, so it is the reserve. The call is
+    relative within the role (contest-rate rank), because absolute pick rates are small and nearly all alike.
+    A champion appears under one role only (where we have played it most): in Fearless it is gone for every role.
     """
     locked = locked or set()
     _, _, opp_cnt, _ = _usage(records, opp_team, last_n)
     opp_n = max(1, len(team_games(records, opp_team, last_n=last_n)))
-    roles = champion_roles(records)
     n, base, cnt, win = _usage(records, my_team, last_n)
     pool = pool_for_team(records, my_team, last_n=last_n)
+
+    def score(c):
+        return model.champion_effect(c) + _logit(shrink(win[c], max(cnt[c], 1), base, 6.0)) - _logit(base)
+
+    home: dict[str, tuple[str, int]] = {}  # champion -> (role, role_games) with most games, ties to first role listed
+    for role in ROLES:
+        for c, k in pool[role]:
+            if c not in locked and (c not in home or k > home[c][1]):
+                home[c] = (role, k)
     plan = {}
     for role in ROLES:
         rows = []
         for c, k in pool[role]:
             if c in locked:
                 continue
-            comfort = _logit(shrink(win[c], max(cnt[c], 1), base, 6.0)) - _logit(base)
-            score = model.champion_effect(c) + comfort
-            contest = opp_cnt[c] / opp_n
-            window = "early" if contest >= 0.10 else "hold"
-            who = opp_team_name(model, opp_team)
-            why = (f"{who} picked it in {opp_cnt[c]}/{opp_n}; may be gone after game 1 or 2." if window == "early"
-                   else f"{who} picked it in {opp_cnt[c]}/{opp_n}; less likely to be taken before game 3.")
-            rows.append({"champion": c, "role_games": k, "my_games": cnt[c], "my_win": win[c], "score": score,
-                         "opp_contest": contest, "window": window,
-                         "why": f"{why} Ours: {k} {'game' if k == 1 else 'games'} in this role, {win[c]}/{cnt[c]} won overall."})
-        rows.sort(key=lambda r: -r["score"])
+            if home[c][0] != role:
+                continue
+            rows.append({"champion": c, "role_games": k, "my_games": cnt[c], "my_win": win[c], "score": score(c),
+                         "opp_picks": opp_cnt[c], "opp_games": opp_n, "opp_contest": opp_cnt[c] / opp_n,
+                         "also": [r for r in ROLES if r != role and any(x == c for x, _ in pool[r])]})
         deep = sum(1 for r in rows if r["role_games"] >= 2)  # whole unlocked pool, before truncating
-        plan[role] = {"options": rows[:per_role], "depth": deep,
+        rows.sort(key=lambda r: -r["score"])
+        rows = rows[:per_role]
+        if rows:
+            med = sorted(r["score"] for r in rows)[len(rows) // 2]
+            risks = sorted(r["opp_contest"] for r in rows)
+            cut = risks[-max(1, round(len(rows) * 0.4))]  # top ~40% of contest rates inside this role
+            for r in rows:
+                if r["opp_contest"] > 0 and r["opp_contest"] >= cut:
+                    r["window"] = "early" if r["score"] >= med else "contested"
+                else:
+                    r["window"] = "hold"
+        plan[role] = {"options": rows, "depth": deep,
                       "warning": f"Only {deep} champion(s) with 2+ games here: a best-of-5 may need off-pool picks." if deep < 5 else None}
     return {"my_team": my_team, "opp_team": opp_team, "roles": plan}
 
@@ -140,8 +155,8 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
     n = d["games"]
     out = []
 
-    def add(kind, text, n_, extra=None):
-        out.append({"kind": kind, "text": text, "n": n_, **(extra or {})})
+    def add(kind, text, n_, head, tag):
+        out.append({"kind": kind, "text": text, "n": n_, "head": head, "tag": tag})
 
     if n == 0:
         return out
@@ -150,23 +165,28 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
             add("draft", f"Picks {row['champion']} in {row['count']}/{n} games ({row['rate']['p']:.0%}, 95% CI "
                 f"{row['rate']['lo']:.0%}-{row['rate']['hi']:.0%}); wins {row['win']['k']}/{row['win']['n']}. "
                 + ("Priority ban candidate." if row["win"]["p"] >= 0.5 else
-                   "Heavy use but poor results: leaving it open may be fine."), n)
+                   "Heavy use but poor results: leaving it open may be fine."), n,
+                f"{row['champion']}: {row['count']}/{n} picks, won {row['win']['k']}/{row['win']['n']}",
+                "ban" if row["win"]["p"] >= 0.5 else "leave open")
     for row in d["bans_against"][:2]:
         if row["count"] >= 4:
             add("draft", f"Opponents ban {row['champion']} against them in {row['rate']['p']:.0%} of games: "
-                f"a champion this team is respected for.", d["ban_games"])
+                f"a champion this team is respected for.", d["ban_games"],
+                f"{row['champion']}: banned against them in {row['rate']['p']:.0%}", "respected")
     for key, label in (("first_dragon", "first dragon"), ("first_herald", "first Herald"),
                        ("first_grub", "first Void Grubs"), ("first_tower", "first tower")):
         r = m[key]
         if r["n"] >= 8 and (r["p"] >= 0.62 or r["p"] <= 0.38):
             t = f", median at {m[key]['median_time_s']/60:.1f} min" if m[key]["median_time_s"] else ""
             add("macro", f"Takes {label} in {r['k']}/{r['n']} games ({r['p']:.0%}){t}. "
-                + ("Contest early." if r["p"] >= 0.62 else "Early priority is not their strength."), r["n"])
+                + ("Contest early." if r["p"] >= 0.62 else "Early priority is not their strength."), r["n"],
+                f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", "contest" if r["p"] >= 0.62 else "weak spot")
     g = {row["game"]: row for row in f["by_game"]}
     if 1 in g and 3 in g and g[3]["games"] >= 5:
         add("fearless", f"In Fearless game 3 they win {g[3]['win']['k']}/{g[3]['win']['n']} "
             f"vs {g[1]['win']['k']}/{g[1]['win']['n']} in game 1: "
             + ("game 3 is not worse for them. " if g[3]["win"]["p"] >= g[1]["win"]["p"] else "game 3 is worse for them. ")
             + "Game 3 only exists if the series was not a sweep, so these are different sets of series.",
-            g[3]["games"])
+            g[3]["games"], f"Game 3: {g[3]['win']['k']}/{g[3]['win']['n']} won vs {g[1]['win']['k']}/{g[1]['win']['n']} in game 1",
+            "worse" if g[3]["win"]["p"] < g[1]["win"]["p"] else "not worse")
     return out

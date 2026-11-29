@@ -75,7 +75,9 @@ def test_series_plan_and_tendencies(core, records):
     plan = core.series_plan({"my_team": a, "opp_team": b})
     assert set(plan["roles"]) == {"top", "jng", "mid", "bot", "sup"}
     opts = [o for r in plan["roles"].values() for o in r["options"]]
-    assert opts and {o["window"] for o in opts} <= {"early", "hold"}
+    assert opts and {o["window"] for o in opts} <= {"early", "hold", "contested"}
+    champs = [o["champion"] for o in opts]
+    assert len(champs) == len(set(champs))  # a champion is listed under one role only
     t = core.scout(a, None, None, None)["tendencies"]
     assert t["by_side"]["blue"]["games"] + t["by_side"]["red"]["games"] == core.scout(a, None, None, None)["dossier"]["games"]
     assert t["by_patch"]
