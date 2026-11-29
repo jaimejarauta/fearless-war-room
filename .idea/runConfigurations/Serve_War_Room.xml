@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Serve War Room" type="PythonConfigurationType" factoryName="Python">
+    <option name="SCRIPT_NAME" value="-m" />
+    <option name="PARAMETERS" value="warroom.cli serve" />
+    <option name="MODULE_MODE" value="true" />
+    <option name="MODULE_NAME" value="warroom.cli" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2" />
+  </configuration>
+</component>

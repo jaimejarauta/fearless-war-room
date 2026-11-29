@@ -1,0 +1,23 @@
+# Sky's The Limit 2026 hackathon data: licensed, must not be committed
+stl-hackathon-2026-grid-starter/
+stl-data-grid/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+*.csv
+meta/
+lol/
+val/
+cache/
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.playwright-mcp/
+
+# keep shared JetBrains run configurations (hackathon asks for .idea/.junie evidence)
+!.idea/
+.idea/workspace.xml
+.idea/shelf/

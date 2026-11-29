@@ -1,0 +1,181 @@
+"""Opponent scouting from per-game records: draft tendencies, pools, Fearless shifts, macro."""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from statistics import median
+
+from .fearless import detect_fearless, picks_of, series_index
+from .stats import rate, shrink
+
+ROLES = ("top", "jng", "mid", "bot", "sup")
+
+
+def team_ids(records: list[dict]) -> dict[str, str]:
+    """team_id -> latest name."""
+    out = {}
+    for r in records:
+        for s in ("blue", "red"):
+            out[r[s]["team_id"]] = r[s]["name"]
+    return out
+
+
+def find_team(records: list[dict], query: str) -> str | None:
+    q = query.lower().strip()
+    names = team_ids(records)
+    if query in names:
+        return query
+    exact = [t for t, n in names.items() if n.lower() == q]
+    if exact:
+        return exact[0]
+    part = [t for t, n in names.items() if q in n.lower()]
+    return part[0] if part else None
+
+
+def team_games(records, team_id, patch=None, last_n=None, side=None, since=None):
+    out = []
+    for r in records:
+        for s in ("blue", "red"):
+            if r[s]["team_id"] == team_id and (side in (None, s)):
+                if patch and not r["patch"].startswith(patch):
+                    continue
+                if since and r["date"] < since:
+                    continue
+                out.append((r, s))
+    if last_n:
+        out = out[-last_n:]
+    return out
+
+
+def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) -> dict:
+    games = team_games(records, team_id, patch, last_n, side, since)
+    n = len(games)
+    wins = sum(1 for r, s in games if r["winner_side"] == s)
+    base = wins / n if n else 0.5
+    # Some feeds miss ban events. Ban rates use only games with all 10 bans recorded as denominator.
+    n_ban = sum(1 for r, _ in games if sum(1 for d in r["draft"] if d["action"] == "ban") == 10)
+    picks, bans_by, bans_against = Counter(), Counter(), Counter()
+    pick_w = Counter()
+    phase1_ban_slots = Counter()
+    first_pick = Counter()
+    by_role = {r: defaultdict(lambda: [0, 0]) for r in ROLES}
+    player_champs = {r: defaultdict(lambda: defaultdict(lambda: [0, 0])) for r in ROLES}
+    for r, s in games:
+        won = r["winner_side"] == s
+        opp = "red" if s == "blue" else "blue"
+        for d in r["draft"]:
+            if d["action"] == "pick" and d["side"] == s:
+                picks[d["champion"]] += 1
+                pick_w[d["champion"]] += won
+            elif d["action"] == "ban" and d["side"] == s:
+                bans_by[d["champion"]] += 1
+            elif d["action"] == "ban" and d["side"] == opp:
+                bans_against[d["champion"]] += 1
+        ps = [d for d in r["draft"] if d["action"] == "pick" and d["side"] == s]
+        if ps:
+            first_pick[ps[0]["champion"]] += 1
+        for pl in r["players"][s]:
+            cell = player_champs[pl["role"]][pl["player"]][pl["champion"]]
+            cell[0] += 1
+            cell[1] += won
+            rc = by_role[pl["role"]][pl["champion"]]
+            rc[0] += 1
+            rc[1] += won
+
+    def top(counter, k=12, wins=None, denom=None):
+        rows = []
+        for c, v in counter.most_common(k):
+            row = {"champion": c, "count": v, "rate": rate(v, denom if denom is not None else n)}
+            if wins is not None:
+                row["win"] = rate(wins[c], v)
+                row["win_shrunk"] = shrink(wins[c], v, base)
+            rows.append(row)
+        return rows
+
+    pools = {}
+    for role in ROLES:
+        pools[role] = []
+        for player, champs in sorted(player_champs[role].items(), key=lambda kv: -sum(c[0] for c in kv[1].values())):
+            tot = sum(c[0] for c in champs.values())
+            pools[role].append({
+                "player": player, "games": tot,
+                "champions": [{"champion": c, "n": v[0], "wins": v[1]} for c, v in
+                              sorted(champs.items(), key=lambda kv: -kv[1][0])[:8]],
+            })
+    return {
+        "team_id": team_id, "games": n, "wins": wins, "win_rate": rate(wins, n),
+        "patches": sorted({r["patch"] for r, _ in games}),
+        "picks": top(picks, 15, pick_w), "bans_by": top(bans_by, denom=n_ban), "bans_against": top(bans_against, denom=n_ban), "ban_games": n_ban,
+        "first_pick": top(first_pick, 6), "pools": pools,
+        "role_champs": {r: [{"champion": c, "n": v[0], "wins": v[1]} for c, v in
+                            sorted(by_role[r].items(), key=lambda kv: -kv[1][0])[:6]] for r in ROLES},
+    }
+
+
+def pool_for_team(records, team_id, since=None, last_n=None) -> dict[str, list[tuple[str, int]]]:
+    """role -> [(champion, n)] merged over the team's players (for Fearless pool pinch)."""
+    d = dossier(records, team_id, since=since, last_n=last_n)
+    out = {}
+    for role in ROLES:
+        c = Counter()
+        for p in d["pools"][role][:2]:  # starter plus at most one sub
+            for ch in p["champions"]:
+                c[ch["champion"]] += ch["n"]
+        out[role] = c.most_common(12)
+    return out
+
+
+def fearless_profile(records, team_id) -> dict:
+    """How a team's drafting changes by game number in Fearless series."""
+    idx = series_index(records)
+    rows = defaultdict(lambda: {"games": 0, "wins": 0, "new_champs": 0, "picks": 0, "pick_counter": Counter()})
+    n_series = 0
+    for sid, gl in idx.items():
+        if not detect_fearless(gl):
+            continue
+        if not any(g[s]["team_id"] == team_id for g in gl for s in ("blue", "red")):
+            continue
+        n_series += 1
+        seen_team: set[str] = set()
+        for g in gl:
+            s = "blue" if g["blue"]["team_id"] == team_id else "red" if g["red"]["team_id"] == team_id else None
+            if not s:
+                continue
+            row = rows[min(g["game_in_series"], 5)]
+            row["games"] += 1
+            row["wins"] += g["winner_side"] == s
+            ps = picks_of(g, s)
+            row["picks"] += len(ps)
+            row["new_champs"] += sum(1 for c in ps if c not in seen_team)
+            row["pick_counter"].update(ps)
+            seen_team.update(ps)
+    out = []
+    for gnum in sorted(rows):
+        r = rows[gnum]
+        out.append({"game": gnum, "games": r["games"], "win": rate(r["wins"], r["games"]),
+                    "top_picks": [{"champion": c, "count": v} for c, v in r["pick_counter"].most_common(6)],
+                    "distinct_picks": len(r["pick_counter"])})
+    return {"fearless_series": n_series, "by_game": out}
+
+
+def macro(records, team_id, patch=None, last_n=None, side=None) -> dict:
+    games = team_games(records, team_id, patch, last_n, side)
+    n = len(games)
+    keys = ("dragon", "herald", "grub", "tower", "baron")
+    first = {k: [0, 0, []] for k in keys}  # got-first, eligible, times
+    fb = [0, 0]
+    for r, s in games:
+        for k in keys:
+            objs = sorted((o for o in r["objectives"] if o["obj"] == k), key=lambda o: o["t"])
+            if objs:
+                first[k][1] += 1
+                if objs[0]["side"] == s:
+                    first[k][0] += 1
+                    first[k][2].append(objs[0]["t"])
+        if r.get("first_kill_side"):
+            fb[1] += 1
+            fb[0] += r["first_kill_side"] == s
+    out = {"games": n, "first_blood": rate(*fb)}
+    for k in keys:
+        g, e, ts = first[k]
+        out["first_" + k] = {**rate(g, e), "median_time_s": median(ts) if ts else None}
+    return out

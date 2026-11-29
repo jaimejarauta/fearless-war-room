@@ -1,0 +1,19 @@
+[project]
+name = "warroom"
+version = "0.1.0"
+description = "Fearless War Room: LoL scouting, Fearless Draft organiser and draft win-probability model on GRID data"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = ["numpy", "scikit-learn", "zstandard; python_version < '3.14'"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+warroom = "warroom.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["warroom*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

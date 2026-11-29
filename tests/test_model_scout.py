@@ -1,0 +1,70 @@
+import numpy as np
+import pytest
+
+from warroom import model as M
+from warroom import recommend as R
+from warroom import scout as S
+
+
+def test_elo_no_leakage(records):
+    """Features of game i must not depend on game i's result or later games."""
+    cidx = M.champion_index(records)
+    X, y, _ = M.build_matrix(records, cidx)
+    flipped = [dict(r) for r in records]
+    flipped[10] = {**records[10], "winner_side": "red" if records[10]["winner_side"] == "blue" else "blue"}
+    X2, _, _ = M.build_matrix(flipped, cidx)
+    assert np.allclose(X[:11], X2[:11])  # same through the flipped game itself
+    assert not np.allclose(X[11:], X2[11:])  # only later games change
+
+
+def test_backtest_is_chronological(records):
+    b = M.backtest(records)
+    assert b["train_until"] <= b["test_from"]
+    for k in ("baseline_blue_rate", "elo_side", "elo_side_draft", "side_draft_no_elo"):
+        assert 0 < b[k]["log_loss"] < 2 and b[k]["n"] == b["test_games"]
+
+
+def test_partial_draft_prediction(records):
+    m = M.DraftModel.fit(records)
+    t = sorted(m.names)
+    empty = m.predict(t[0], t[1], [], [])
+    some = m.predict(t[0], t[1], [next(iter(m.cidx))], [])
+    assert 0 < empty["blue_win"] < 1 and some["blue_win"] != empty["blue_win"]
+    assert {d["name"] for d in some["drivers"]} >= {"Team strength (Elo)", "Blue side"}
+
+
+def test_dossier_counts_consistent(records):
+    tid = sorted(S.team_ids(records))[0]
+    d = S.dossier(records, tid)
+    assert d["games"] == len(S.team_games(records, tid))
+    assert all(p["count"] <= d["games"] for p in d["picks"])
+    assert d["wins"] <= d["games"]
+    assert S.find_team(records, S.team_ids(records)[tid][:4]) is not None
+
+
+def test_macro_rates_bounded(records):
+    m = S.macro(records, sorted(S.team_ids(records))[0])
+    for k in ("first_dragon", "first_herald"):
+        assert 0 <= m[k]["p"] <= 1 and m[k]["k"] <= m[k]["n"]
+
+
+def test_ban_recs_exclude_unavailable_and_show_evidence(records):
+    m = M.DraftModel.fit(records)
+    t = sorted(m.names)
+    recs = R.recommend_bans(records, m, t[0], t[1], unavailable=set())
+    assert recs and all(r["opp_sample"] >= r["opp_games"] > 0 for r in recs)
+    banned = {recs[0]["champion"]}
+    again = R.recommend_bans(records, m, t[0], t[1], unavailable=banned)
+    assert recs[0]["champion"] not in {r["champion"] for r in again}
+    assert all(recs[i]["expected_logit_gain"] >= recs[i + 1]["expected_logit_gain"] for i in range(len(recs) - 1))
+
+
+def test_insights_carry_sample_size(records):
+    ins = R.insights(records, sorted(S.team_ids(records))[1])
+    assert all("n" in i and i["n"] > 0 for i in ins)
+
+
+def test_fearless_profile(records):
+    f = S.fearless_profile(records, sorted(S.team_ids(records))[0])
+    assert f["fearless_series"] > 0
+    assert [g["game"] for g in f["by_game"]] == sorted(g["game"] for g in f["by_game"])

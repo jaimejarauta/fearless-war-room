@@ -1,0 +1,69 @@
+"""Fearless Draft rules and per-series state.
+
+Hard Fearless (used in LCK Cup, LCK, LEC, LTA Fearless series): a champion picked in a
+previous game of the series cannot be picked again by either team. Bans are unaffected.
+`detect_fearless` infers from data whether a played series followed that rule.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+
+
+def picks_of(game: dict, side: str | None = None) -> list[str]:
+    return [d["champion"] for d in game["draft"] if d["action"] == "pick" and (side is None or d["side"] == side)]
+
+
+def detect_fearless(games: list[dict]) -> bool:
+    """A series (>=3 games) is Fearless if no champion is picked twice by anyone."""
+    if len(games) < 3:
+        return False
+    seen: set[str] = set()
+    for g in games:
+        ps = picks_of(g)
+        if any(c in seen for c in ps):
+            return False
+        seen.update(ps)
+    return True
+
+
+def series_index(records: list[dict]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = defaultdict(list)
+    for r in records:
+        out[r["series_id"]].append(r)
+    for g in out.values():
+        g.sort(key=lambda r: r["game_in_series"])
+    return out
+
+
+class FearlessSeries:
+    """Live tracker of locked champions across a best-of-N."""
+
+    def __init__(self, best_of: int = 5, hard: bool = True):
+        self.best_of, self.hard = best_of, hard
+        self.history: list[dict] = []  # [{"blue": [...], "red": [...], "winner": "blue"}]
+
+    def record_game(self, blue_picks: list[str], red_picks: list[str], winner: str | None = None) -> None:
+        if len(self.history) >= self.best_of:
+            raise ValueError("series already has the maximum number of games")
+        self.history.append({"blue": list(blue_picks), "red": list(red_picks), "winner": winner})
+
+    def locked(self) -> set[str]:
+        if not self.hard:
+            return set()
+        return {c for g in self.history for c in g["blue"] + g["red"]}
+
+    def available(self, champion: str) -> bool:
+        return champion not in self.locked()
+
+    def pool_health(self, pool: dict[str, list[tuple[str, int]]]) -> dict[str, dict]:
+        """pool: role -> [(champion, games played)] for one roster, best first.
+        Returns per role how much of the player's top-5 is gone, and what is left."""
+        lock = self.locked()
+        out = {}
+        for role, champs in pool.items():
+            top = [c for c, _ in champs[:5]]
+            gone = [c for c in top if c in lock]
+            left = [(c, n) for c, n in champs if c not in lock][:5]
+            out[role] = {"top5": top, "locked": gone, "remaining": left,
+                         "pinch": len(gone) / max(1, len(top))}
+        return out

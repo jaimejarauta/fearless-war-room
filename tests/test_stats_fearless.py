@@ -1,0 +1,47 @@
+import pytest
+
+from warroom.fearless import FearlessSeries, detect_fearless, picks_of
+from warroom.stats import shrink, wilson
+
+
+def test_wilson_bounds():
+    lo, hi = wilson(5, 10)
+    assert 0.2 < lo < 0.5 < hi < 0.8
+    assert wilson(0, 0) == (0.0, 1.0)
+
+
+def test_shrink_pulls_to_prior():
+    assert shrink(1, 1, 0.5, 8) == pytest.approx(0.5555, abs=1e-3)
+    assert shrink(50, 100, 0.5, 8) == pytest.approx(0.5)
+
+
+def _g(blue, red):
+    return {"draft": [{"action": "pick", "side": "blue", "champion": c} for c in blue]
+            + [{"action": "pick", "side": "red", "champion": c} for c in red]}
+
+
+def test_detect_fearless():
+    games = [_g("ab", "cd"), _g("ef", "gh"), _g("ij", "kl")]
+    assert detect_fearless(games)
+    assert not detect_fearless([_g("ab", "cd"), _g("ae", "gh"), _g("ij", "kl")])
+    assert not detect_fearless(games[:2])  # too short to tell
+    assert picks_of(games[0], "blue") == ["a", "b"]
+
+
+def test_series_locks_and_pinch():
+    s = FearlessSeries(best_of=3)
+    s.record_game(["Ahri"], ["Azir"], "blue")
+    assert not s.available("Ahri") and s.available("Jhin")
+    h = s.pool_health({"mid": [("Ahri", 9), ("Azir", 5), ("Viktor", 3)]})
+    assert h["mid"]["locked"] == ["Ahri", "Azir"]
+    assert h["mid"]["remaining"][0][0] == "Viktor"
+    assert h["mid"]["pinch"] == pytest.approx(2 / 3)
+    s.record_game([], []), s.record_game([], [])
+    with pytest.raises(ValueError):
+        s.record_game([], [])
+
+
+def test_soft_fearless_locks_nothing():
+    s = FearlessSeries(hard=False)
+    s.record_game(["Ahri"], ["Azir"])
+    assert s.available("Ahri")

@@ -1,0 +1,120 @@
+import json
+import subprocess
+
+import pytest
+
+from warroom.app import DRAFT_ORDER, draft_order
+
+
+def test_draft_order_shape():
+    assert len(DRAFT_ORDER) == 20 and sum(1 for a, _ in DRAFT_ORDER if a == "pick") == 10
+
+
+def test_draft_endpoint_flow(core):
+    meta = core.meta()
+    b, r = meta["teams"][0]["id"], meta["teams"][1]["id"]
+    out = core.draft({"blue_team": b, "red_team": r, "my_side": "blue", "draft": [], "locked": []})
+    assert out["next"]["action"] == "ban" and out["next"]["side"] == "blue"
+    assert out["recommendations"], "our ban turn must return recommendations"
+    c = out["recommendations"][0]["champion"]
+    nxt = core.draft({"blue_team": b, "red_team": r, "my_side": "blue",
+                      "draft": [{"action": "ban", "side": "blue", "champion": c}], "locked": []})
+    assert nxt["next"]["side"] == "red" and nxt["recommendations"] == []  # opponent's turn
+
+
+def test_locked_champions_are_never_recommended(core):
+    meta = core.meta()
+    b, r = meta["teams"][0]["id"], meta["teams"][1]["id"]
+    first = core.draft({"blue_team": b, "red_team": r, "my_side": "blue", "draft": [], "locked": []})
+    top = first["recommendations"][0]["champion"]
+    out = core.draft({"blue_team": b, "red_team": r, "my_side": "blue", "draft": [], "locked": [top]})
+    assert top not in {x["champion"] for x in out["recommendations"]}
+
+
+def test_scout_and_pool(core):
+    t = core.meta()["teams"][0]["id"]
+    s = core.scout(t, 20, None, None)
+    assert s["dossier"]["games"] <= 20 and "insights" in s
+    h = core.pool_health({"team": t, "locked": []})
+    assert set(h["health"]) == {"top", "jng", "mid", "bot", "sup"}
+
+
+def _teams(core):
+    m = core.meta()["teams"]
+    return m[0]["id"], m[1]["id"]
+
+
+def test_red_first_selection_order():
+    assert draft_order("red")[0] == ("ban", "r") and draft_order("blue")[0] == ("ban", "b")
+    with pytest.raises(ValueError):
+        draft_order("green")
+
+
+def test_draft_rejects_illegal_input(core):
+    b, r = _teams(core)
+    champ = sorted(core.model.cidx)[:3]
+    base = {"blue_team": b, "red_team": r, "my_side": "blue", "locked": []}
+    wrong_turn = [{"action": "ban", "side": "red", "champion": champ[0]}]
+    with pytest.raises(ValueError, match="must be a blue ban"):
+        core.draft({**base, "draft": wrong_turn})
+    with pytest.raises(ValueError, match="unknown champion"):
+        core.draft({**base, "draft": [{"action": "ban", "side": "blue", "champion": "Nope"}]})
+    dup = [{"action": "ban", "side": "blue", "champion": champ[0]}, {"action": "ban", "side": "red", "champion": champ[0]}]
+    with pytest.raises(ValueError, match="already used"):
+        core.draft({**base, "draft": dup})
+    with pytest.raises(ValueError):
+        core.draft({**base, "draft": [{"action": "ban", "side": "blue", "champion": champ[0]}] * 21})
+    # a locked champion may not be PICKED (hard Fearless)
+    order = draft_order("blue")
+    steps = [{"action": a, "side": {"b": "blue", "r": "red"}[s], "champion": c}
+             for (a, s), c in zip(order[:6], sorted(core.model.cidx)[3:9])]
+    steps.append({"action": "pick", "side": "blue", "champion": champ[1]})
+    with pytest.raises(ValueError, match="locked"):
+        core.draft({**base, "draft": steps, "locked": [champ[1]]})
+
+
+def test_red_first_draft_is_scored(core):
+    b, r = _teams(core)
+    out = core.draft({"blue_team": b, "red_team": r, "my_side": "red", "first_selection": "red", "draft": [], "locked": []})
+    assert out["next"]["side"] == "red" and out["next"]["action"] == "ban" and out["recommendations"]
+
+
+def test_ban_recs_only_positive(core):
+    b, r = _teams(core)
+    out = core.draft({"blue_team": b, "red_team": r, "my_side": "blue", "draft": [], "locked": []})
+    assert all(x["expected_logit_gain"] > 0 for x in out["recommendations"])
+
+
+def test_http_malformed_json_is_400(core):
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from warroom.app import make_handler
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(core))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/draft", data=b"{not json", method="POST")
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req)
+        assert e.value.code == 400
+    finally:
+        srv.shutdown()
+
+
+def test_scout_side_filter_reaches_macro(core):
+    t = core.meta()["teams"][0]["id"]
+    both = core.scout(t, None, None, None)["macro"]["games"]
+    blue = core.scout(t, None, "blue", None)["macro"]["games"]
+    assert 0 < blue < both
+
+
+def test_no_licensed_data_tracked_in_git():
+    """Data licence: nothing from the GRID starter may be committed (data files, CSV extracts, meta copies)."""
+    res = subprocess.run(["git", "ls-files"], capture_output=True, text=True)
+    assert res.returncode == 0, "git ls-files failed: cannot verify the licence guard"
+    files = res.stdout.split()
+    bad = [f for f in files if f.lower().endswith((".zst", ".jsonl", ".parquet", ".sqlite", ".duckdb", ".csv"))
+           or f.startswith(("meta/", "lol/", "val/", "stl-"))]
+    assert bad == []

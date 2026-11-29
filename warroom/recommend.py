@@ -1,0 +1,121 @@
+"""Ban/pick recommendations and plain-English 'how to win' insights, each with evidence."""
+from __future__ import annotations
+
+from collections import Counter
+from math import log
+
+from .model import DraftModel
+from .scout import ROLES, dossier, fearless_profile, macro, pool_for_team, team_games
+from .stats import shrink
+
+
+def _logit(p: float) -> float:
+    p = min(max(p, 1e-3), 1 - 1e-3)
+    return log(p / (1 - p))
+
+
+def champion_roles(records: list[dict]) -> dict[str, str]:
+    c: dict[str, Counter] = {}
+    for r in records:
+        for s in ("blue", "red"):
+            for pl in r["players"][s]:
+                c.setdefault(pl["champion"], Counter())[pl["role"]] += 1
+    return {k: v.most_common(1)[0][0] for k, v in c.items()}
+
+
+def _usage(records, team_id, last_n=None, since=None):
+    games = team_games(records, team_id, last_n=last_n, since=since)
+    n = len(games)
+    base = sum(1 for r, s in games if r["winner_side"] == s) / n if n else 0.5
+    cnt, win = Counter(), Counter()
+    for r, s in games:
+        won = r["winner_side"] == s
+        for d in r["draft"]:
+            if d["action"] == "pick" and d["side"] == s:
+                cnt[d["champion"]] += 1
+                win[d["champion"]] += won
+    return n, base, cnt, win
+
+
+def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: set[str],
+                   last_n: int | None = 40, top_k: int = 6, since: str | None = None) -> list[dict]:
+    """Rank champions to ban by expected logit gain = opp pick prob x (champion strength + opp comfort)."""
+    n, base, cnt, win = _usage(records, opp_team, last_n, since)
+    roles = champion_roles(records)
+    rows = []
+    for c, k in cnt.items():
+        if c in unavailable or k < 3:  # too few games to call a habit
+            continue
+        p_pick = shrink(k, n, 0.0, 4.0)
+        comfort = _logit(shrink(win[c], k, base, 6.0)) - _logit(base)
+        strength = model.champion_effect(c)
+        gain = p_pick * (strength + comfort)
+        rows.append({"champion": c, "role": roles.get(c), "opp_pick_rate": k / n if n else 0, "opp_games": k,
+                     "opp_sample": n, "opp_win_rate": win[c] / k, "model_strength": strength,
+                     "expected_logit_gain": gain, "win_prob_gain_pp": 100 * 0.25 * gain,
+                     "why": f"{opp_team_name(model, opp_team)} pick it in {k}/{n} games and win {win[c]}/{k} with it."})
+    rows = [r for r in rows if r["expected_logit_gain"] > 0]  # never suggest a ban the model scores as harmful
+    rows.sort(key=lambda r: -r["expected_logit_gain"])
+    return rows[:top_k]
+
+
+def opp_team_name(model: DraftModel, team_id: str) -> str:
+    return model.names.get(team_id, team_id)
+
+
+def recommend_picks(records, model: DraftModel, my_team, unavailable: set[str], role: str | None = None,
+                    last_n: int | None = 40, top_k: int = 6, since: str | None = None) -> list[dict]:
+    n, base, cnt, win = _usage(records, my_team, last_n, since)
+    roles = champion_roles(records)
+    rows = []
+    for c, k in cnt.items():
+        if c in unavailable or (role and roles.get(c) != role):
+            continue
+        comfort = _logit(shrink(win[c], k, base, 6.0)) - _logit(base)
+        strength = model.champion_effect(c)
+        score = strength + comfort
+        rows.append({"champion": c, "role": roles.get(c), "my_games": k, "my_sample": n,
+                     "my_win_rate": win[c] / k, "model_strength": strength, "score": score,
+                     "why": f"Played {k}/{n} times, won {win[c]}."})
+    rows.sort(key=lambda r: -r["score"])
+    return rows[:top_k]
+
+
+def insights(records, opp_team: str, my_team: str | None = None, last_n: int | None = 40,
+             side: str | None = None) -> list[dict]:
+    """Evidence-backed statements a coach can act on (optionally for one map side)."""
+    d = dossier(records, opp_team, last_n=last_n, side=side)
+    m = macro(records, opp_team, last_n=last_n, side=side)
+    f = fearless_profile(records, opp_team)
+    n = d["games"]
+    out = []
+
+    def add(kind, text, n_, extra=None):
+        out.append({"kind": kind, "text": text, "n": n_, **(extra or {})})
+
+    if n == 0:
+        return out
+    for row in d["picks"][:3]:
+        if row["count"] >= 4:
+            add("draft", f"Picks {row['champion']} in {row['count']}/{n} games ({row['rate']['p']:.0%}, 95% CI "
+                f"{row['rate']['lo']:.0%}-{row['rate']['hi']:.0%}); wins {row['win']['k']}/{row['win']['n']}. "
+                + ("Priority ban candidate." if row["win"]["p"] >= 0.5 else
+                   "Heavy use but poor results: leaving it open may be fine."), n)
+    for row in d["bans_against"][:2]:
+        if row["count"] >= 4:
+            add("draft", f"Opponents ban {row['champion']} against them in {row['rate']['p']:.0%} of games: "
+                f"a champion this team is respected for.", d["ban_games"])
+    for key, label in (("first_dragon", "first dragon"), ("first_herald", "first Herald"),
+                       ("first_grub", "first Void Grubs"), ("first_tower", "first tower")):
+        r = m[key]
+        if r["n"] >= 8 and (r["p"] >= 0.62 or r["p"] <= 0.38):
+            t = f", median at {m[key]['median_time_s']/60:.1f} min" if m[key]["median_time_s"] else ""
+            add("macro", f"Takes {label} in {r['k']}/{r['n']} games ({r['p']:.0%}){t}. "
+                + ("Contest early." if r["p"] >= 0.62 else "Early priority is not their strength."), r["n"])
+    g = {row["game"]: row for row in f["by_game"]}
+    if 1 in g and 3 in g and g[3]["games"] >= 5:
+        add("fearless", f"In Fearless game 3 they win {g[3]['win']['k']}/{g[3]['win']['n']} "
+            f"vs {g[1]['win']['k']}/{g[1]['win']['n']} in game 1: "
+            + ("their pool holds up." if g[3]["win"]["p"] >= g[1]["win"]["p"] else "their pool thins out."),
+            g[3]["games"])
+    return out

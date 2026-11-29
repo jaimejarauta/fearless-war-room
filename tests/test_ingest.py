@@ -1,0 +1,63 @@
+from warroom import ingest, synth
+from warroom.feed import read_jsonl_zst
+
+
+def test_feed_roundtrip(tmp_path):
+    synth.generate(tmp_path, n_series=2)
+    f = next((tmp_path / "lol").glob("*.zst"))
+    envs = list(read_jsonl_zst(f))
+    assert envs and envs[0]["sequenceNumber"] == 1
+
+
+def test_records_have_full_draft(records):
+    assert len(records) >= 80
+    for r in records:
+        assert len(r["draft"]) == 20
+        assert sum(1 for d in r["draft"] if d["action"] == "pick") == 10
+        assert r["winner_side"] in ("blue", "red")
+        assert len(r["players"]["blue"]) == 5
+
+
+def test_draft_follows_event_order(records):
+    r = records[0]
+    assert [d["seq"] for d in r["draft"]] == sorted(d["seq"] for d in r["draft"])
+
+
+def test_objectives_have_times_and_sides(records):
+    objs = [o for r in records for o in r["objectives"]]
+    assert objs and all(o["side"] in ("blue", "red") and o["t"] > 0 for o in objs)
+
+
+def test_rolled_back_game_dropped(tmp_path):
+    import json
+    synth.generate(tmp_path, n_series=1)
+    f = next((tmp_path / "lol").glob("*.zst"))
+    lines = list(read_jsonl_zst(f))
+    gid = lines[0]["events"][0]["seriesState"]["games"][0]["id"]
+    rb = {"id": "x", "correlationId": "c", "occurredAt": lines[-1]["occurredAt"], "seriesId": "1000",
+          "sequenceNumber": 9999, "events": [{"id": "z", "type": "series-!started-game", "actor": {"type": "series", "id": "1000"},
+                                               "action": "!started", "target": {"type": "game", "id": gid},
+                                               "seriesState": {"games": [{"id": gid}]}, "includesFullState": False}]}
+    scanned = ingest.scan_feed(f)
+    assert gid in scanned
+    from warroom.synth import _write_zst
+    _write_zst(f, "\n".join(json.dumps(x) for x in lines + [rb]) + "\n")
+    assert gid not in ingest.scan_feed(f)
+
+
+def test_assign_roles_recovers_true_roles_from_mostly_ordered_rosters():
+    """Roster order is right in most games and scrambled in some: true roles must be recovered everywhere."""
+    import random
+    truth = {"Gnar": "top", "Vi": "jng", "Ahri": "mid", "Jhin": "bot", "Rell": "sup"}
+    rnd = random.Random(1)
+    games = []
+    for i in range(40):
+        order = list(truth)  # already in top, jng, mid, bot, sup order
+        if i % 5 == 0:  # 20% of games scrambled, like Team Liquid's roster rows
+            rnd.shuffle(order)
+        pls = [{"role": ingest.ROLES[k], "player": f"p{c}", "player_id": c, "champion": c} for k, c in enumerate(order)]
+        games.append({"players": {"blue": pls, "red": [dict(p) for p in pls]}})
+    ingest.assign_roles(games)
+    for g in games:
+        for side in ("blue", "red"):
+            assert {p["champion"]: p["role"] for p in g["players"][side]} == truth

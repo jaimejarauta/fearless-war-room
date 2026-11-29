@@ -1,0 +1,15 @@
+# Demo video script (target 2:45, hard limit 3:00; public on YouTube)
+
+Rules: under 3 minutes, shows the project working on the device it was built for, no third-party trademarks or copyrighted music (use no music, or YouTube Audio Library). Record at 1080p with the app in a browser at 1360x900. Pro team names come from the dataset; do not show Riot artwork or logos. Do not show raw GRID files on screen (licence): show only the app, the terminal commands and PyCharm.
+
+| Time | Screen | Voice-over |
+|---|---|---|
+| 0:00-0:15 | Title card "Fearless War Room", then the Scout tab with Team Liquid loaded | "Before every series a coach has to answer: what will they pick, what will they ban, and what changes in a Fearless game three? Today that is a spreadsheet. This is Fearless War Room, built for Cloud9 LoL, on official GRID data." |
+| 0:15-0:45 | Scout: insights list, hover a confidence bar, point at "[n=40]" | "Every statement carries its sample size. 'Picks Rakan in 9 of 40 games, 95 percent interval 12 to 38, wins 7 of 9: priority ban.' Heavy use with poor results is flagged as leave it open. Opponents' bans against them show what the league already fears." |
+| 0:45-1:10 | Scout: macro cards, Fearless table, player pools | "Macro context: who takes first dragon, Herald, grubs, tower, with median times. The Fearless table shows how many distinct champions they burn in games one to five. Player pools by role, with win-loss per champion." |
+| 1:10-1:55 | Draft board: Cloud9 blue vs Liquid red. Ban recs, click one, run to the picks and show the gauge and drivers panel move on a pick; click "Lock game, next" | "The draft board runs the real 20-step order. On our turn it ranks bans by how likely the opponent is to play a champion times how much it helps them, with the evidence. The gauge is a live win probability from an Elo, side and champion-pick model, and it shows what drives it as picks come in. When the game ends, Lock game: Fearless removes those champions for the rest of the series." |
+| 1:55-2:15 | Draft board game 2: pool pinch panel with struck-through champions | "Now the pool pinch panel: struck-through champions are the opponent's most-played picks that are gone. That is where a Bo5 is won: pushing them off comfort." |
+| 2:15-2:30 | Model tab | "We backtest honestly. Trained on the first 1,187 games, tested on the next 510. Draft adds no measurable gain over a tuned Elo plus side baseline, and our interval includes zero. We show that instead of overselling. The gauge moves on picks; bans are not model inputs." |
+| 2:30-2:50 | PyCharm window (only if you really used it): run configuration, tests green, .junie folder; terminal `warroom build` | "[OWNER: say only what you actually did in PyCharm, Junie or Air.] Claude Code, Codex and Gemini helped build it; 30 tests, no data committed, runs on 120 megabytes with no paid API. Repo link below. Thanks Cloud9 and JetBrains." |
+
+Pre-flight checklist: `warroom build` done, server on :8780, browser zoom 100%, close other tabs, record PyCharm segment with the project open and tests passing. Export, upload to YouTube as Public, paste link into Devpost.
