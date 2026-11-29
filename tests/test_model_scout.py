@@ -68,3 +68,17 @@ def test_fearless_profile(records):
     f = S.fearless_profile(records, sorted(S.team_ids(records))[0])
     assert f["fearless_series"] > 0
     assert [g["game"] for g in f["by_game"]] == sorted(g["game"] for g in f["by_game"])
+
+
+def test_series_plan_and_tendencies(core, records):
+    a, b = [t["id"] for t in core.meta()["teams"][:2]]
+    plan = core.series_plan({"my_team": a, "opp_team": b})
+    assert set(plan["roles"]) == {"top", "jng", "mid", "bot", "sup"}
+    opts = [o for r in plan["roles"].values() for o in r["options"]]
+    assert opts and {o["window"] for o in opts} <= {"early", "hold"}
+    t = core.scout(a, None, None, None)["tendencies"]
+    assert t["by_side"]["blue"]["games"] + t["by_side"]["red"]["games"] == core.scout(a, None, None, None)["dossier"]["games"]
+    assert t["by_patch"]
+    locked = {opts[0]["champion"]}
+    again = core.series_plan({"my_team": a, "opp_team": b, "locked": list(locked)})
+    assert all(o["champion"] not in locked for r in again["roles"].values() for o in r["options"])

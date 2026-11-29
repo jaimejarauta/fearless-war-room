@@ -73,6 +73,43 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
     return rows[:top_k]
 
 
+def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] | None = None,
+                last_n: int | None = 40, per_role: int = 5) -> dict:
+    """Series-level Fearless plan: which of our champions to spend early and which to hold for games 3-5.
+
+    A champion the opponent contests is lost to us the moment they pick it in an earlier game, so we play it
+    first or accept losing it; one they rarely touch will still be there later, so it is the reserve.
+    """
+    locked = locked or set()
+    _, _, opp_cnt, _ = _usage(records, opp_team, last_n)
+    opp_n = max(1, len(team_games(records, opp_team, last_n=last_n)))
+    roles = champion_roles(records)
+    n, base, cnt, win = _usage(records, my_team, last_n)
+    pool = pool_for_team(records, my_team, last_n=last_n)
+    plan = {}
+    for role in ROLES:
+        rows = []
+        for c, k in pool[role]:
+            if c in locked:
+                continue
+            comfort = _logit(shrink(win[c], max(cnt[c], 1), base, 6.0)) - _logit(base)
+            score = model.champion_effect(c) + comfort
+            contest = opp_cnt[c] / opp_n
+            window = "early" if contest >= 0.10 else "hold"
+            why = (f"{opp_team_name(model, opp_team)} take it in {opp_cnt[c]}/{opp_n} games, so it may be gone after game 1 or 2."
+                   if window == "early" else
+                   f"{opp_team_name(model, opp_team)} take it in {opp_cnt[c]}/{opp_n} games: it should still be open in games 3 to 5.")
+            rows.append({"champion": c, "role_games": k, "my_games": cnt[c], "my_win": win[c], "score": score,
+                         "opp_contest": contest, "window": window,
+                         "why": f"{why} We have {k} games on it by this role, won {win[c]}/{cnt[c]} overall."})
+        rows.sort(key=lambda r: -r["score"])
+        rows = rows[:per_role]
+        deep = sum(1 for r in rows if r["role_games"] >= 2)
+        plan[role] = {"options": rows, "depth": deep,
+                      "warning": f"Only {deep} champion(s) with 2+ games: a best-of-5 will force off-pool picks." if deep < 3 else None}
+    return {"my_team": my_team, "opp_team": opp_team, "roles": plan}
+
+
 def opp_team_name(model: DraftModel, team_id: str) -> str:
     return model.names.get(team_id, team_id)
 

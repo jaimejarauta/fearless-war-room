@@ -63,7 +63,14 @@ class Core:
         return {"team": {"id": tid, "name": self.model.names.get(tid, tid)}, "dossier": d, "side": side,
                 "macro": S.macro(self.records, tid, last_n=last_n, side=side),
                 "fearless": S.fearless_profile(self.records, tid),  # always both sides: series-level
+                "tendencies": S.tendencies(self.records, tid, last_n=last_n),
                 "insights": R.insights(self.records, tid, my_team, last_n, side=side)}
+
+    def series_plan(self, body: dict) -> dict:
+        me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
+        if not me or not opp or me == opp:
+            raise KeyError("pick two different known teams")
+        return R.plan_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40))
 
     def backtest(self) -> dict:
         with self._lock:
@@ -186,6 +193,8 @@ def make_handler(core: Core):
                 body = json.loads(self.rfile.read(n) or b"{}")
                 if self.path == "/api/draft":
                     return self._json(core.draft(body))
+                if self.path == "/api/plan":
+                    return self._json(core.series_plan(body))
                 if self.path == "/api/pool":
                     return self._json(core.pool_health(body))
                 self._json({"error": "not found"}, 404)

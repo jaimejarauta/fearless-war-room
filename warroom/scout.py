@@ -127,6 +127,31 @@ def pool_for_team(records, team_id, since=None, last_n=None) -> dict[str, list[t
     return out
 
 
+def tendencies(records, team_id, last_n=None, top_k=4) -> dict:
+    """The same team split by side and by patch: what they pick/ban on blue vs red, and how the last patches went."""
+    def summary(games):
+        n = len(games)
+        wins = sum(1 for r, s in games if r["winner_side"] == s)
+        picks, bans, first = Counter(), Counter(), Counter()
+        for r, s in games:
+            ps = [d["champion"] for d in r["draft"] if d["action"] == "pick" and d["side"] == s]
+            picks.update(ps)
+            if ps:
+                first[ps[0]] += 1
+            bans.update(d["champion"] for d in r["draft"] if d["action"] == "ban" and d["side"] == s)
+        pick = lambda c: {"champion": c[0], "count": c[1]}
+        return {"games": n, "wins": wins, "win": rate(wins, n), "top_picks": [pick(c) for c in picks.most_common(top_k)],
+                "top_bans": [pick(c) for c in bans.most_common(top_k)], "first_pick": [pick(c) for c in first.most_common(2)]}
+
+    games = team_games(records, team_id, last_n=last_n)
+    by_patch: dict[str, list] = defaultdict(list)
+    for r, s in games:
+        by_patch[".".join(r["patch"].split(".")[:2])].append((r, s))
+    patches = sorted(by_patch, key=lambda p: [int(x) if x.isdigit() else 0 for x in p.split(".")])[-4:]
+    return {"by_side": {sd: summary([(r, s) for r, s in games if s == sd]) for sd in ("blue", "red")},
+            "by_patch": [{"patch": p, **summary(by_patch[p])} for p in patches]}
+
+
 def fearless_profile(records, team_id) -> dict:
     """How a team's drafting changes by game number in Fearless series."""
     idx = series_index(records)

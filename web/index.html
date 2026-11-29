@@ -5,113 +5,194 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fearless War Room</title>
 <style>
-:root{--bg:#0d1117;--panel:#161b22;--line:#2b3340;--text:#e6edf3;--mute:#8b98a8;--blue:#4f9cf9;--red:#f0605d;--ok:#3fb68b;--warn:#e3b341;--c9:#00a3e0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
-header{display:flex;gap:16px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-h1{font-size:18px;margin:0}h1 b{color:var(--c9)}h2{font-size:15px;margin:0 0 8px}h3{font-size:12px;margin:12px 0 6px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
-.src{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mute)}.src.syn{border-color:var(--warn);color:var(--warn)}
-nav{display:flex;gap:4px;margin-left:auto}nav button{background:none;border:1px solid transparent;color:var(--mute);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
-nav button.on{color:var(--text);border-color:var(--line);background:var(--panel)}
-main{padding:16px 20px;max-width:1280px;margin:auto}.tab{display:none}.tab.on{display:block}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-select,input{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
-input{width:100%}button:disabled{opacity:.4;cursor:not-allowed}
-button.b{background:var(--c9);color:#00131c;border:0;border-radius:6px;padding:7px 14px;font-weight:600;cursor:pointer}button.b.alt{background:var(--panel);color:var(--text);border:1px solid var(--line)}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
-.insight{border-left:3px solid var(--c9);padding:6px 10px;margin:6px 0;background:#0f1520;border-radius:0 6px 6px 0}.insight small{color:var(--mute)}.insight.macro{border-color:var(--ok)}.insight.fearless{border-color:var(--warn)}
-table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;text-align:left;border-bottom:1px solid #202833;font-size:13px}th{color:var(--mute);font-weight:500}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.bar{position:relative;height:10px;background:#202833;border-radius:5px;min-width:90px}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--c9);border-radius:5px}.bar u{position:absolute;top:2px;bottom:2px;background:#ffffff66;border-radius:3px}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.kpi div{background:#0f1520;border-radius:8px;padding:8px}.kpi b{display:block;font-size:20px}.kpi span{color:var(--mute);font-size:12px}
-.champs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:5px;max-height:330px;overflow:auto;margin-top:8px}
-.champ{padding:6px 4px;border:1px solid var(--line);border-radius:6px;background:#0f1520;color:var(--text);cursor:pointer;font-size:12px;text-align:center}.champ:hover{border-color:var(--c9)}.champ[disabled]{opacity:.25;cursor:not-allowed}.champ small{display:block;color:var(--mute);font-size:10px}
-.order{display:flex;gap:3px;flex-wrap:wrap;margin:8px 0}.slot{width:56px;height:46px;border:1px solid var(--line);border-radius:6px;font-size:10px;padding:3px;overflow:hidden;background:#0f1520}.slot.cur{outline:2px solid var(--c9)}.slot.blue{border-top:3px solid var(--blue)}.slot.red{border-top:3px solid var(--red)}.slot.ban{opacity:.75}
-.gauge{height:26px;border-radius:13px;background:var(--red);overflow:hidden;position:relative}.gauge i{position:absolute;left:0;top:0;bottom:0;background:var(--blue);transition:width .3s}.gauge span{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-weight:700;color:#fff}
-.rec{display:flex;justify-content:space-between;gap:8px;padding:7px;border:1px solid var(--line);border-radius:8px;margin:5px 0;cursor:pointer;background:#0f1520}.rec:hover{border-color:var(--c9)}.rec small{color:var(--mute);display:block}.pos{color:var(--ok);white-space:nowrap}.neg{color:var(--red)}
-.drv{display:flex;justify-content:space-between;font-size:12px;padding:1px 0}.note{color:var(--mute);font-size:12px}
-.pill{display:inline-block;padding:1px 7px;border-radius:9px;background:#202833;margin:1px;font-size:12px}.pill.lock{background:#4a2020;text-decoration:line-through}
+/* Analyst desk: flat slate panels, hairline rules, blue/red reserved for the two sides, one condensed face for headings and numbers. */
+:root{
+  --bg:#12161b;--panel:#181d23;--inset:#0f1318;--rule:#2a323b;--rule-soft:#222a32;
+  --text:#e6eaee;--mute:#8e9aa6;--blue:#4a90e2;--red:#e0564e;--good:#58b88a;--warn:#d9a441;
+  --head:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--body);font-variant-numeric:tabular-nums}
+a,button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+header{display:flex;align-items:baseline;gap:28px;padding:10px 24px 0;border-bottom:1px solid var(--rule)}
+h1{font:600 21px/1 var(--head);letter-spacing:.02em;margin:0 8px 0 0;padding-bottom:10px}
+nav{display:flex;gap:2px}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px 9px;color:var(--mute);cursor:pointer;font:500 14px var(--head)}
+nav button.on{color:var(--text);border-bottom-color:var(--text)}
+.src{margin-left:auto;color:var(--mute);font-size:12px;padding-bottom:9px}
+.src i{display:inline-block;width:8px;height:8px;background:var(--good);margin-right:6px}
+.src.syn i{background:var(--warn)}
+main{padding:18px 24px 40px;max-width:1360px;margin:auto}
+.tab{display:none}.tab.on{display:block}
+h2{font:600 17px/1.2 var(--head);margin:0 0 8px;letter-spacing:.01em}
+h3{font:600 13px/1.2 var(--head);margin:16px 0 6px;color:var(--mute)}
+.controls{display:flex;gap:18px;flex-wrap:wrap;align-items:end;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.controls label{display:flex;flex-direction:column;gap:3px;color:var(--mute);font-size:12px}
+select,input{background:var(--inset);border:1px solid var(--rule);padding:6px 8px;color:var(--text);border-radius:2px;min-width:120px}
+input{width:100%}
+button.btn{background:var(--text);color:var(--bg);border:0;padding:7px 16px;font:600 13px var(--head);cursor:pointer;border-radius:2px}
+button.btn.quiet{background:none;color:var(--text);border:1px solid var(--rule)}
+button.btn:disabled{opacity:.35;cursor:not-allowed}
+.note{color:var(--mute);font-size:12px}
+.cols{display:grid;gap:0 28px;grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.panel{padding:0 0 18px}
+.panel+.panel{border-top:0}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:4px 6px 4px 0;border-bottom:1px solid var(--rule-soft);font-weight:400}
+th{color:var(--mute);font-size:12px}
+td.n,th.n{text-align:right;padding:4px 14px 4px 8px}td.n:last-child,th.n:last-child{padding-right:0}
+.bar{position:relative;height:6px;background:var(--inset);min-width:80px}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--text);opacity:.8}
+.bar u{position:absolute;top:-2px;bottom:-2px;border-left:1px solid var(--mute);border-right:1px solid var(--mute)}
+/* opponent header: the "lower third" */
+.third{display:flex;align-items:flex-end;gap:32px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--rule)}
+.third .name{font:600 40px/0.95 var(--head);letter-spacing:.01em}
+.third .stat{display:flex;flex-direction:column}.third .stat b{font:600 24px/1 var(--head)}.third .stat span{color:var(--mute);font-size:12px}
+.finding{display:grid;grid-template-columns:3px 1fr auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule-soft)}
+.finding::before{content:"";background:var(--mute)}
+.finding.draft::before{background:var(--blue)}.finding.macro::before{background:var(--good)}.finding.fearless::before{background:var(--warn)}
+.finding small{color:var(--mute)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.split>div{padding:0 14px 0 0}.split>div+div{padding:0 0 0 14px;border-left:1px solid var(--rule)}
+.side-b{border-top:3px solid var(--blue);padding-top:6px}.side-r{border-top:3px solid var(--red);padding-top:6px}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px}.kpi b{display:block;font:600 22px/1.1 var(--head)}.kpi span{color:var(--mute);font-size:12px}
+.tag{display:inline-block;padding:0 6px;border:1px solid var(--rule);font-size:11px;margin:1px 3px 1px 0}
+.tag.lock{color:var(--mute);text-decoration:line-through}
+.win-early{color:var(--warn)}.win-hold{color:var(--good)}
+.pos{color:var(--good)}.neg{color:var(--red)}
+/* draft board */
+.strip{display:grid;grid-template-columns:repeat(20,1fr);gap:2px;margin:6px 0 14px}
+.slot{height:50px;padding:3px 4px;font-size:11px;background:var(--panel);border-top:3px solid var(--rule);overflow:hidden;line-height:1.2}
+.slot.blue{border-top-color:var(--blue)}.slot.red{border-top-color:var(--red)}
+.slot .a{color:var(--mute)}.slot.ban b{text-decoration:line-through;font-weight:400;color:var(--mute)}
+.slot.cur{background:var(--inset);outline:1px solid var(--text)}
+.odds{display:flex;height:34px;font:600 18px/34px var(--head)}
+.odds div{padding:0 10px;overflow:hidden;white-space:nowrap;transition:width .25s}
+.odds .b{background:var(--blue);color:#06121f}.odds .r{background:var(--red);color:#1a0705;text-align:right}
+.drv{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--rule-soft)}
+.rec{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:7px 0;border-bottom:1px solid var(--rule-soft);cursor:pointer}
+.rec:hover{background:var(--panel)}.rec b{font:600 15px var(--head)}.rec .why{grid-column:1/-1;color:var(--mute);font-size:12px}
+.champs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:3px;max-height:260px;overflow:auto;margin-top:8px}
+.champ{padding:5px 6px;border:1px solid var(--rule-soft);background:var(--panel);cursor:pointer;text-align:left;border-radius:2px}
+.champ small{display:block;color:var(--mute);font-size:10px}.champ:hover:not([disabled]){border-color:var(--text)}.champ[disabled]{opacity:.28;cursor:not-allowed}
+.empty{color:var(--mute);padding:10px 0}
+@media (max-width:760px){.strip{grid-template-columns:repeat(10,1fr)}.split{grid-template-columns:1fr}.split>div+div{border-left:0;padding-left:0;margin-top:12px}.third .name{font-size:30px}header{flex-wrap:wrap;gap:8px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Fearless <b>War Room</b></h1><span id="src" class="src"></span>
-  <nav id="nav"><button data-t="scout" class="on">Scout</button><button data-t="draft">Draft board</button><button data-t="model">Model</button></nav>
+  <h1>Fearless War Room</h1>
+  <nav id="nav"><button data-t="scout" class="on">Scout</button><button data-t="plan">Series plan</button><button data-t="draft">Draft board</button><button data-t="model">Model check</button></nav>
+  <span id="src" class="src"></span>
 </header>
 <main>
 <section id="scout" class="tab on">
-  <div class="row">
-    <label>Opponent <select id="s_team"></select></label>
-    <label>Window <select id="s_n"><option value="">all games</option><option value="20">last 20</option><option value="40" selected>last 40</option></select></label>
-    <label>Side <select id="s_side"><option value="">both</option><option value="blue">blue</option><option value="red">red</option></select></label>
-    <button class="b" id="s_go">Scout</button><span class="note" id="s_note"></span>
+  <div class="controls">
+    <label>Opponent<select id="s_team"></select></label>
+    <label>Window<select id="s_n"><option value="">all games</option><option value="20">last 20</option><option value="40" selected>last 40</option></select></label>
+    <label>Side filter<select id="s_side"><option value="">both</option><option value="blue">blue</option><option value="red">red</option></select></label>
+    <button class="btn" id="s_go">Scout</button><span class="note" id="s_note"></span>
   </div>
-  <div id="s_out"></div>
+  <div id="s_out" class="empty">Loading.</div>
+</section>
+<section id="plan" class="tab">
+  <div class="controls">
+    <label>Our team<select id="p_me"></select></label>
+    <label>Opponent<select id="p_opp"></select></label>
+    <button class="btn" id="p_go">Plan series</button><span class="note" id="p_note">Champions already locked on the Draft board are left out.</span>
+  </div>
+  <div id="p_out" class="empty" style="max-width:960px">Pick both teams and plan the series.</div>
 </section>
 <section id="draft" class="tab">
-  <div class="row">
-    <label>Blue <select id="d_blue"></select></label><label>Red <select id="d_red"></select></label>
-    <label>We are <select id="d_me"><option value="blue">blue</option><option value="red">red</option></select></label><label>First selection <select id="d_first"><option value="blue">blue</option><option value="red">red</option></select></label>
-    <button class="b alt" id="d_undo">Undo</button><button class="b alt" id="d_reset">Reset game</button><button class="b" id="d_next">Lock game, next</button>
+  <div class="controls">
+    <label>Blue<select id="d_blue"></select></label><label>Red<select id="d_red"></select></label>
+    <label>We are<select id="d_me"><option value="blue">blue</option><option value="red">red</option></select></label>
+    <label>First selection<select id="d_first"><option value="blue">blue</option><option value="red">red</option></select></label>
+    <button class="btn quiet" id="d_undo">Undo</button><button class="btn quiet" id="d_reset">Reset game</button><button class="btn" id="d_next">Lock game, next</button>
   </div>
-  <div class="grid">
-    <div class="card"><h2>Live draft win probability</h2><div class="gauge"><i id="g_i"></i><span><b id="g_b">50%</b><b id="g_r">50%</b></span></div>
-      <h3>What drives it (logit units)</h3><div id="drv"></div>
-      <h3>Series (Fearless: locked champions)</h3><div id="series"></div></div>
-    <div class="card"><h2 id="rec_title">Recommendations</h2><div id="recs" class="note">Pick two teams.</div>
+  <div class="strip" id="order"></div>
+  <div class="cols">
+    <div class="panel"><h2>Win probability</h2>
+      <div class="odds"><div class="b" id="g_b">Blue 50%</div><div class="r" id="g_r">Red 50%</div></div>
+      <h3>What moves it (logit units)</h3><div id="drv"></div>
+      <h3>Series</h3><div id="series"></div></div>
+    <div class="panel"><h2 id="rec_title">Recommendations</h2><div id="recs" class="empty">Pick two teams.</div>
       <h3>Opponent pool pinch</h3><div id="pool" class="note"></div></div>
   </div>
-  <div class="card" style="margin-top:14px"><div class="order" id="order"></div>
-    <input id="d_q" placeholder="Search champion. Click one to ban or pick in the current slot."><div class="champs" id="champs"></div></div>
+  <input id="d_q" placeholder="Search champion, then click to ban or pick in the current slot">
+  <div class="champs" id="champs"></div>
 </section>
-<section id="model" class="tab"><div class="card" id="m_out">Loading backtest...</div></section>
+<section id="model" class="tab"><div id="m_out" class="empty">Loading backtest.</div></section>
 </main>
 <script>
 const $=s=>document.querySelector(s), api=(p,b)=>fetch(p,b?{method:'POST',body:JSON.stringify(b)}:{}).then(r=>r.json());
 const pct=(x,d=0)=>(100*x).toFixed(d)+'%';
 let META,ST={draft:[],locked:[],games:[]},REQ=0,BUSY=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function rateBar(r){return `<div class="bar" title="${r.k}/${r.n}, 95% CI ${pct(r.lo)}-${pct(r.hi)}"><i style="width:${r.p*100}%"></i><u style="left:${r.lo*100}%;width:${(r.hi-r.lo)*100}%"></u></div>`}
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');if(b.dataset.t=='model')loadModel()});
+const rateBar=r=>`<div class="bar" title="${r.k}/${r.n}, 95% CI ${pct(r.lo)} to ${pct(r.hi)}"><i style="width:${r.p*100}%"></i><u style="left:${r.lo*100}%;width:${(r.hi-r.lo)*100}%"></u></div>`;
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');if(b.dataset.t=='model'&&!$('#m_out').dataset.done){$('#m_out').dataset.done=1;loadModel()}if(b.dataset.t=='plan')plan()});
 async function init(){
   META=await api('/api/meta');
-  $('#src').textContent=META.source+' · '+META.games+' games · '+META.first_date+' to '+META.last_date;
+  $('#src').innerHTML=`<i></i>${esc(META.source)}, ${META.games} games, ${META.first_date} to ${META.last_date}`;
   if(/SYNTH/.test(META.source))$('#src').classList.add('syn');
   const opts=META.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} (${t.games})</option>`).join('');
-  ['#s_team','#d_blue','#d_red'].forEach(s=>$(s).innerHTML=opts);
-  const c9=META.teams.find(t=>/Cloud9/.test(t.name));
-  if(c9){$('#d_blue').value=c9.id;$('#d_red').selectedIndex=META.teams.findIndex(t=>t.id!=c9.id)}
-  $('#s_team').selectedIndex=c9?META.teams.findIndex(t=>t.id!=c9.id):0;
-  $('#s_go').onclick=scout;scout();
+  ['#s_team','#d_blue','#d_red','#p_me','#p_opp'].forEach(s=>$(s).innerHTML=opts);
+  const c9=META.teams.find(t=>/Cloud9/.test(t.name)),other=c9?META.teams.findIndex(t=>t.id!=c9.id):1;
+  if(c9){$('#d_blue').value=c9.id;$('#p_me').value=c9.id}
+  $('#d_red').selectedIndex=other;$('#p_opp').selectedIndex=other;$('#s_team').selectedIndex=other;
+  $('#s_go').onclick=scout;$('#p_go').onclick=plan;scout();
   ['d_blue','d_red'].forEach(i=>$('#'+i).onchange=()=>{ST.locked=[];ST.draft=[];ST.games=[];refresh()});
   ['d_me','d_first'].forEach(i=>$('#'+i).onchange=()=>{ST.draft=[];refresh()}); // sides/first pick swap between games: keep Fearless locks and history
   $('#d_q').oninput=renderChamps;
   $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{ST.draft=[];refresh()};
   $('#d_next').onclick=()=>{if(ST.draft.length<20||ST.games.length>=4)return;ST.locked=[...new Set([...ST.locked,...ST.draft.filter(s=>s.action=='pick').map(s=>s.champion)])];ST.games.push(ST.draft.length);ST.draft=[];refresh()};
   refresh();
+  const t=location.hash.slice(1),tb=document.querySelector(`#nav button[data-t="${t}"]`);if(tb)tb.click();
 }
+const list=(a,empty='none')=>a.length?a.map(x=>`${esc(x.champion)} ${x.count}`).join(', '):empty;
+function sideCol(cls,label,t){
+  return `<div class="${cls}"><h3 style="margin-top:0">${label}: ${t.wins}/${t.games} won</h3>
+   <table><tr><td>Picks</td><td>${list(t.top_picks)}</td></tr><tr><td>Bans</td><td>${list(t.top_bans)}</td></tr><tr><td>First pick</td><td>${list(t.first_pick)}</td></tr></table></div>`}
 async function scout(){
-  $('#s_note').textContent='...';
-  const q=new URLSearchParams({team:$('#s_team').value,last_n:$('#s_n').value,side:$('#s_side').value});
+  $('#s_note').textContent='loading';
+  const q=new URLSearchParams({team:$('#s_team').value,last_n:$('#s_n').value,side:$('#s_side').value,my_team:$('#d_blue').value});
   const r=await api('/api/scout?'+q);$('#s_note').textContent='';
-  if(r.error){$('#s_out').textContent=r.error;return}
-  const d=r.dossier,m=r.macro,f=r.fearless;
-  const tbl=(rows,wins)=>`<table><tr><th>Champion</th><th>Rate (95% CI)</th><th class="n">n</th>${wins?'<th class="n">Win</th>':''}</tr>`+rows.map(x=>`<tr><td>${esc(x.champion)}</td><td>${rateBar(x.rate)}</td><td class="n">${x.count}</td>${wins?`<td class="n" title="shrunk ${pct(x.win_shrunk)}">${x.win.k}/${x.win.n}</td>`:''}</tr>`).join('')+'</table>';
-  const kp=(l,r)=>`<div><b>${r.n?pct(r.p):'-'}</b><span>${l} (${r.k}/${r.n})</span></div>`;
-  $('#s_out').innerHTML=`<div class="card"><h2>${esc(r.team.name)}: ${d.games} games, ${d.wins} wins</h2>
-   <h3>Coach insights (each with its sample size${r.side?'; '+r.side+' side only, Fearless table covers both sides':''})</h3>${r.insights.map(i=>`<div class="insight ${i.kind}">${esc(i.text)} <small>[n=${i.n}]</small></div>`).join('')||'<span class="note">Not enough games for a reliable pattern.</span>'}</div>
-   <div class="grid" style="margin-top:14px">
-   <div class="card"><h2>Picks</h2>${tbl(d.picks,true)}<h3>First-pick champions</h3>${tbl(d.first_pick)}</div>
-   <div class="card"><h2>Bans they make</h2>${tbl(d.bans_by)}<h3>Bans against them</h3>${tbl(d.bans_against)}</div>
-   <div class="card"><h2>Macro: who gets there first</h2><div class="kpi">${kp('First blood',m.first_blood)}${kp('First dragon',m.first_dragon)}${kp('First Herald',m.first_herald)}${kp('First grubs',m.first_grub)}${kp('First tower',m.first_tower)}${kp('First Baron',m.first_baron)}</div>
-     <h3>Fearless series (${f.fearless_series} detected)</h3><table><tr><th>Game</th><th class="n">Win</th><th class="n">Distinct picks</th><th>Top picks</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks}</td><td>${g.top_picks.slice(0,3).map(p=>esc(p.champion)+' '+p.count).join(', ')}</td></tr>`).join('')}</table></div>
-   <div class="card"><h2>Player pools</h2>${['top','jng','mid','bot','sup'].map(role=>d.pools[role].slice(0,1).map(p=>`<div><b>${role.toUpperCase()} ${esc(p.player)}</b> <span class="note">${p.games} games</span><br>${p.champions.slice(0,6).map(c=>`<span class="pill">${esc(c.champion)} ${c.wins}/${c.n}</span>`).join('')}</div>`).join('')).join('')}</div></div>`;
+  if(r.error){$('#s_out').className='empty';$('#s_out').textContent=r.error;return}
+  const d=r.dossier,m=r.macro,f=r.fearless,t=r.tendencies,el=(META.teams.find(x=>x.id==r.team.id)||{}).elo;
+  const tbl=(rows,wins)=>`<table><tr><th>Champion</th><th>Rate, 95% CI</th><th class="n">n</th>${wins?'<th class="n">Won</th>':''}</tr>`+rows.map(x=>`<tr><td>${esc(x.champion)}</td><td>${rateBar(x.rate)}</td><td class="n">${x.count}</td>${wins?`<td class="n" title="shrunk to ${pct(x.win_shrunk)}">${x.win.k}/${x.win.n}</td>`:''}</tr>`).join('')+'</table>';
+  const kp=(l,r)=>`<div><b>${r.n?pct(r.p):'-'}</b><span>${l}, ${r.k}/${r.n}</span></div>`;
+  $('#s_out').className='';
+  $('#s_out').innerHTML=`<div class="third"><div class="name">${esc(r.team.name)}</div>
+    <div class="stat"><b>${d.wins}-${d.games-d.wins}</b><span>record in window</span></div>
+    <div class="stat"><b>${el??'-'}</b><span>Elo</span></div>
+    <div class="stat"><b>${f.fearless_series}</b><span>Fearless series seen</span></div></div>
+   <div class="cols"><div class="panel"><h2>What to prepare for</h2>${r.insights.map(i=>`<div class="finding ${i.kind}"><span>${esc(i.text)}</span><small>n=${i.n}</small></div>`).join('')||'<div class="empty">Not enough games for a reliable pattern.</div>'}
+      <h3>By side</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
+      <h3>By patch</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
+    <div class="panel"><h2>Picks</h2>${tbl(d.picks,true)}<h3>First-pick champions</h3>${tbl(d.first_pick)}</div>
+    <div class="panel"><h2>Bans they make</h2>${tbl(d.bans_by)}<h3>Bans against them</h3>${tbl(d.bans_against)}</div>
+    <div class="panel"><h2>First objectives</h2><div class="kpi">${kp('First blood',m.first_blood)}${kp('Dragon',m.first_dragon)}${kp('Herald',m.first_herald)}${kp('Grubs',m.first_grub)}${kp('Tower',m.first_tower)}${kp('Baron',m.first_baron)}</div>
+     <h3>Drafting by Fearless game number (2-0 sweeps included)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks}</td><td>${g.top_picks.slice(0,3).map(p=>esc(p.champion)+' '+p.count).join(', ')}</td></tr>`).join('')}</table>
+     <h3>Player pools</h3>${['top','jng','mid','bot','sup'].map(role=>d.pools[role].slice(0,1).map(p=>`<div style="margin:3px 0"><b>${role} ${esc(p.player)}</b> <span class="note">${p.games} games</span><br>${p.champions.slice(0,6).map(c=>`<span class="tag">${esc(c.champion)} ${c.wins}/${c.n}</span>`).join('')}</div>`).join('')).join('')}</div></div>`;
+}
+async function plan(){
+  const me=$('#p_me').value,opp=$('#p_opp').value;
+  if(me==opp){$('#p_out').className='empty';$('#p_out').textContent='Choose two different teams.';return}
+  const r=await api('/api/plan',{my_team:me,opp_team:opp,locked:ST.locked});
+  if(r.error){$('#p_out').className='empty';$('#p_out').textContent=r.error;return}
+  $('#p_out').className='';
+  $('#p_out').innerHTML=`<table><tr><th>Role</th><th>Best options, strongest first</th><th>Depth</th></tr>`+Object.entries(r.roles).map(([role,v])=>`<tr><td><b>${role}</b></td><td>${v.options.map(o=>`<div title="${esc(o.why)}" style="margin:2px 0"><b>${esc(o.champion)}</b> <span class="${o.window=='early'?'win-early':'win-hold'}">${o.window=='early'?'play early':'hold for games 3 to 5'}</span> <span class="note">${pct(o.opp_contest)} contested, score ${o.score.toFixed(2)}</span></div>`).join('')||'<span class="note">no history</span>'}${v.warning?`<div class="note">${esc(v.warning)}</div>`:''}</td><td class="n">${v.depth}</td></tr>`).join('')+`</table>
+   <p class="note">Contested means the opponent picked it in at least 10% of their recent games. In hard Fearless a champion either side plays is gone for the rest of the series, so contested ones are spent first and uncontested ones are the reserve. Hover a champion for the reasoning.</p>`;
 }
 const FLIP={blue:'red',red:'blue'};const slots=()=>META.draft_order.map(s=>$('#d_first').value=='blue'?s:{...s,side:FLIP[s.side]});
 function renderOrder(){
-  $('#order').innerHTML=slots().map((s,i)=>{const d=ST.draft[i];return `<div class="slot ${s.side} ${s.action} ${i==ST.draft.length?'cur':''}">${s.action}${d?'<br>'+esc(d.champion):''}</div>`}).join('');
+  $('#order').innerHTML=slots().map((s,i)=>{const d=ST.draft[i];return `<div class="slot ${s.side} ${s.action} ${i==ST.draft.length?'cur':''}"><span class="a">${s.action}</span><br>${d?`<b>${esc(d.champion)}</b>`:''}</div>`}).join('');
 }
 function renderChamps(){
   const q=$('#d_q').value.toLowerCase(),used=new Set([...ST.draft.map(s=>s.champion),...ST.locked]);
-  $('#champs').innerHTML=META.champions.filter(c=>c.toLowerCase().includes(q)).map(c=>`<button class="champ" ${used.has(c)||ST.draft.length>=20?'disabled':''} data-c="${esc(c)}">${esc(c)}<small>${esc(META.roles[c]||'')}${ST.locked.includes(c)?' locked':''}</small></button>`).join('');
+  $('#champs').innerHTML=META.champions.filter(c=>c.toLowerCase().includes(q)).map(c=>`<button class="champ" ${used.has(c)||ST.draft.length>=20?'disabled':''} data-c="${esc(c)}">${esc(c)}<small>${esc(META.roles[c]||'')}${ST.locked.includes(c)?', locked':''}</small></button>`).join('');
   document.querySelectorAll('.champ').forEach(b=>b.onclick=()=>add(b.dataset.c));
 }
 function add(c){const s=slots()[ST.draft.length];if(!s||BUSY||ST.draft.some(x=>x.champion==c)||(s.action=='pick'&&ST.locked.includes(c)))return;ST.draft.push({action:s.action,side:s.side,champion:c});refresh()}
@@ -120,25 +201,27 @@ async function refresh(){
   const body={blue_team:$('#d_blue').value,red_team:$('#d_red').value,my_side:$('#d_me').value,first_selection:$('#d_first').value,draft:ST.draft,locked:ST.locked};
   const r=await api('/api/draft',body);if(my!=REQ)return;BUSY=false;if(r.error){$('#recs').textContent=r.error;return}
   $('#d_next').disabled=ST.draft.length<20||ST.games.length>=4;
-  const p=r.prediction.blue_win;$('#g_i').style.width=p*100+'%';$('#g_b').textContent='Blue '+pct(p,1);$('#g_r').textContent='Red '+pct(1-p,1);
-  $('#drv').innerHTML=r.prediction.drivers.slice(0,8).map(d=>`<div class="drv"><span>${esc(d.name)}</span><span class="${d.logit>=0?'pos':'neg'}">${d.logit>=0?'+':''}${d.logit.toFixed(2)} ${d.logit>=0?'blue':'red'}</span></div>`).join('')||'<span class="note">No picks yet.</span>';
-  $('#series').innerHTML=ST.games.length?`Game ${ST.games.length+1} of the series. Locked: `+ST.locked.map(c=>`<span class="pill lock">${esc(c)}</span>`).join(''):'<span class="note">Game 1. Lock a finished draft to carry Fearless restrictions into the next game.</span>';
+  const p=r.prediction.blue_win;$('#g_b').style.width=p*100+'%';$('#g_r').style.width=(1-p)*100+'%';$('#g_b').textContent='Blue '+pct(p,1);$('#g_r').textContent='Red '+pct(1-p,1);
+  $('#drv').innerHTML=r.prediction.drivers.slice(0,8).map(d=>`<div class="drv"><span>${esc(d.name)}</span><span class="${d.logit>=0?'pos':'neg'}">${d.logit>=0?'+':''}${d.logit.toFixed(2)} ${d.logit>=0?'blue':'red'}</span></div>`).join('')||'<div class="empty">No picks yet.</div>';
+  $('#series').innerHTML=ST.games.length?`Game ${ST.games.length+1} of the series. Locked: `+ST.locked.map(c=>`<span class="tag lock">${esc(c)}</span>`).join(''):'<span class="note">Game 1. Lock a finished draft to carry the Fearless restrictions into the next game.</span>';
   const n=r.next;
   if(n.done){$('#rec_title').textContent='Draft complete';$('#recs').innerHTML=''}
-  else{const mine=n.side==$('#d_me').value;$('#rec_title').textContent=`${n.side.toUpperCase()} ${n.action}${mine?' (our turn)':' (opponent)'}`;
-   $('#recs').innerHTML=!r.recommendations.length?'<span class="note">'+(mine?'No history for this team yet.':'Waiting for the opponent. Click a champion to record their choice.')+'</span>':r.recommendations.map(x=>`<div class="rec" data-c="${esc(x.champion)}"><div><b>${esc(x.champion)}</b> <span class="note">${esc(x.role||'')}</span><small>${esc(x.why)} Model strength ${x.model_strength>=0?'+':''}${x.model_strength.toFixed(2)}.</small></div><div class="pos" title="heuristic estimate, not a calibrated probability">${n.action=='ban'?'est. +'+x.win_prob_gain_pp.toFixed(1)+' pp':'score '+x.score.toFixed(2)}</div></div>`).join('');
+  else{const mine=n.side==$('#d_me').value;$('#rec_title').textContent=`${n.side} ${n.action}, ${mine?'our turn':'opponent'}`;
+   $('#recs').className='';
+   $('#recs').innerHTML=!r.recommendations.length?'<div class="empty">'+(mine?'No history for this team yet.':'Waiting for the opponent. Click a champion to record their choice.')+'</div>':r.recommendations.map(x=>`<div class="rec" data-c="${esc(x.champion)}"><span><b>${esc(x.champion)}</b> <span class="note">${esc(x.role||'')}</span></span><span class="pos" title="heuristic estimate, not a calibrated probability">${n.action=='ban'?'+'+x.win_prob_gain_pp.toFixed(1)+' pp est.':'score '+x.score.toFixed(2)}</span><span class="why">${esc(x.why)}${x.my_faced?` We are ${x.my_threat>0?'weaker':'stronger'} against it in ${x.my_faced} games.`:''} Model strength ${x.model_strength>=0?'+':''}${x.model_strength.toFixed(2)}.</span></div>`).join('');
    document.querySelectorAll('.rec').forEach(e=>e.onclick=()=>add(e.dataset.c))}
   const opp=$('#d_me').value=='blue'?$('#d_red').value:$('#d_blue').value;
   const h=await api('/api/pool',{team:opp,locked:ST.locked});
-  $('#pool').innerHTML=h.error?'':Object.entries(h.health).map(([role,v])=>`<div><b>${role.toUpperCase()}</b> pinch ${pct(v.pinch)}: ${v.top5.map(c=>`<span class="pill ${v.locked.includes(c)?'lock':''}">${esc(c)}</span>`).join('')}</div>`).join('')+'<div class="note">Struck through: their most-played champions already locked by Fearless.</div>';
+  $('#pool').innerHTML=h.error?'':Object.entries(h.health).map(([role,v])=>`<div style="margin:2px 0"><b>${role}</b> ${pct(v.pinch)} gone: ${v.top5.map(c=>`<span class="tag ${v.locked.includes(c)?'lock':''}">${esc(c)}</span>`).join('')}</div>`).join('')+'<div class="note">Struck through: their most-played champions already locked by Fearless.</div>';
 }
 async function loadModel(){
   const b=await api('/api/backtest');
   const row=(n,m)=>`<tr><td>${n}</td><td class="n">${m.log_loss.toFixed(4)}</td><td class="n">${m.brier.toFixed(4)}</td><td class="n">${pct(m.accuracy,1)}</td></tr>`;
-  $('#m_out').innerHTML=`<h2>Out-of-time backtest</h2><p class="note">Trained on ${b.train_games} games up to ${b.train_until}; tested on the following ${b.test_games} games (from ${b.test_from}). Elo is computed only from earlier games. Lower log loss and Brier is better.</p>
-  <table><tr><th>Model</th><th class="n">Log loss</th><th class="n">Brier</th><th class="n">Accuracy</th></tr>${row('Always blue base rate',b.baseline_blue_rate)}${row('Elo + side',b.elo_side)}${row('Elo + side + draft (this tool)',b.elo_side_draft)}${row('Side + draft, no team strength',b.side_draft_no_elo)}</table>
-  ${b.draft_gain_logloss?`<p>Draft gain over Elo + side: <b>${b.draft_gain_logloss.mean>=0?'+':''}${b.draft_gain_logloss.mean.toFixed(4)}</b> log loss per game (95% bootstrap CI ${b.draft_gain_logloss.lo.toFixed(4)} to ${b.draft_gain_logloss.hi.toFixed(4)}; regularisation C=${b.C}).</p>`:''}
-  ${b.by_picks_revealed?`<h3>Live use: log loss with only the first k picks visible</h3><table><tr><th>Picks revealed</th><th class="n">Elo + side</th><th class="n">With draft</th></tr>${b.by_picks_revealed.map(x=>`<tr><td>${x.picks}</td><td class="n">${x.elo_side_log_loss.toFixed(4)}</td><td class="n">${x.draft_log_loss.toFixed(4)}</td></tr>`).join('')}</table><p class="note">Bans are not model inputs. The gauge moves on picks.</p>`:''}<p class="note">Honest reading: team strength dominates a single game; draft adds a small, noisy signal. The tool shows the model's drivers and sample sizes instead of claiming certainty.</p>`;
+  $('#m_out').className='';
+  $('#m_out').innerHTML=`<h2>Out-of-time backtest</h2><p class="note">Trained on ${b.train_games} games up to ${b.train_until}, tested on the next ${b.test_games} (from ${b.test_from}). Elo uses earlier games only. Lower log loss and Brier is better.</p>
+  <table style="max-width:640px"><tr><th>Model</th><th class="n">Log loss</th><th class="n">Brier</th><th class="n">Accuracy</th></tr>${row('Always blue base rate',b.baseline_blue_rate)}${row('Elo + side',b.elo_side)}${row('Elo + side + draft (this tool)',b.elo_side_draft)}${row('Side + draft, no team strength',b.side_draft_no_elo)}</table>
+  ${b.draft_gain_logloss?`<p>Draft gain over Elo + side: <b>${b.draft_gain_logloss.mean>=0?'+':''}${b.draft_gain_logloss.mean.toFixed(4)}</b> log loss per game (95% bootstrap CI ${b.draft_gain_logloss.lo.toFixed(4)} to ${b.draft_gain_logloss.hi.toFixed(4)}; C=${b.C}).</p>`:''}
+  ${b.by_picks_revealed?`<h3>Log loss with only the first k picks visible</h3><table style="max-width:640px"><tr><th>Picks revealed</th><th class="n">Elo + side</th><th class="n">With draft</th></tr>${b.by_picks_revealed.map(x=>`<tr><td>${x.picks}</td><td class="n">${x.elo_side_log_loss.toFixed(4)}</td><td class="n">${x.draft_log_loss.toFixed(4)}</td></tr>`).join('')}</table><p class="note">Bans are not model inputs; the win probability moves on picks.</p>`:''}<p class="note">Team strength dominates a single game. The draft adds a small, noisy signal, so the tool shows its drivers and sample sizes instead of claiming certainty.</p>`;
 }
 init();
 </script>

@@ -7,9 +7,11 @@
 ## Text description (features and functionality)
 Fearless War Room turns the official GRID League of Legends feeds (745 series, 1,697 games across LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
 
-- **Scout**: pick an opponent, get insights that each cite their sample size and a 95% interval, pick and ban tables, first-blood/dragon/Herald/Void Grub/tower/Baron tendencies with median times, role-aware player champion pools, and a Fearless profile (win rate and distinct picks by game number in Fearless series).
-- **Draft board**: the real 20-step draft sequence, a live win probability with the per-champion drivers, ban and pick recommendations on our turn with evidence, and a Fearless series tracker that locks picked champions across games. The pool pinch panel shows how much of each opposing player's top five is locked.
-- **Model tab**: out-of-time backtest against Elo and base-rate baselines with a bootstrap interval. Result stated plainly: the draft adds no measurable gain over a tuned Elo + side baseline (+0.0017 log loss, 95% CI -0.014 to +0.020), and the UI says so.
+- **Scout:** insights that each cite their sample size and a 95% interval, pick and ban tables, tendencies split by side and by patch, first-objective rates with median times, role-aware player pools, and a Fearless profile by game number (2-0 sweeps included).
+- **Series plan:** for a best-of-5, which champions to spend early because the opponent contests them, and which to hold for games 3 to 5. Flags roles where our pool is too shallow for five games.
+- **Draft board:** the 20-step draft, a live win probability with its drivers, ban and pick suggestions that use our own record against each champion, and a Fearless tracker that locks picks across games.
+- **Model check:** out-of-time backtest against Elo and base-rate baselines. The draft adds no measurable gain over a tuned Elo + side baseline (+0.0017 log loss, 95% CI -0.014 to +0.020), and the UI says so.
+
 It answers the two coaching questions in the brief: "what pick/ban tendencies repeat for this opponent?" and "how does their draft shift in Fearless games 3 to 5?".
 
 ## Methodology write-up
