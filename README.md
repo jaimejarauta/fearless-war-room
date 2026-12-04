@@ -1,5 +1,7 @@
 # Fearless War Room
 
+Before a best-of-5, War Room tells a League of Legends coach what the opponent keeps repeating and which of our champions to play early and which to save for games 3 to 5, with the sample size on every line.
+
 Pre-series scouting and a Fearless draft planner for League of Legends coaches, built on the official GRID data (745 feeds, 1,697 games after rollbacks and invalid sessions are dropped, LCK/LEC/LTA/LCS 2025-26). Entry for the Cloud9 x JetBrains hackathon, category 2.
 
 ![Scout screen on synthetic demo data](docs/img/scout.png)
@@ -16,6 +18,18 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 
 ![Series plan](docs/img/plan.png)
 ![Draft board](docs/img/draft.png)
+
+## Example
+
+`warroom brief "Cloud9" "Team Liquid"` on the real data (excerpt, last 40 games of the opponent):
+
+```
+- Picks Rakan in 9/40 games (22%, 95% CI 12%-38%); wins 7/9. Priority ban candidate.
+- Takes first Herald in 29/39 games (74%), median at 16.1 min. Contest early.
+
+| Role | Early (they contest it) | Hold for games 3 to 5 | Contested, expect it gone |
+| top  | Gnar (3-1)              | Camille (2-1), K'Sante (3-1), Ambessa (2-2) | Rumble (3-4) |
+```
 
 ## Quickstart
 

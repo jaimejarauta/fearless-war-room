@@ -2,7 +2,7 @@
 
 **Category:** Category 2 (LoL): Macro Scouting and Draft Management System
 **Project name:** Fearless War Room
-**Tagline:** Evidence-backed opponent scouting and a Fearless Draft organiser with a live, explainable win probability.
+**Tagline:** Before a best-of-5: what the opponent repeats, and which of our champions to play early and which to save.
 
 ## Text description (features and functionality)
 Fearless War Room turns the official GRID League of Legends feeds (745 feeds, 1,697 games across LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
