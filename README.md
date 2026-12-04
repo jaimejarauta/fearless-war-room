@@ -33,7 +33,7 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 
 ![Series brief](docs/img/brief.png)
 
-`warroom brief --html Cloud9 "Team Liquid" > brief.html` writes the page above: one self-contained file, no network, prints on one sheet. Squares are our games on a champion, filled for a win; the border style (solid, dashed, dotted) repeats the early, hold and contested words so it does not rely on colour.
+`warroom brief --html Cloud9 "Team Liquid" > brief.html` writes the page above. It is one file, needs no network and prints on one sheet. Each square is one of our games on a champion, filled if we won. The border style (solid, dashed, dotted) repeats the words early, hold and contested, so the page does not rely on colour.
 
 ## Quickstart
 

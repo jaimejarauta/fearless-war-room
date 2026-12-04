@@ -10,7 +10,7 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     me, opp = core.model.names.get(plan["my_team"], my_team), s["team"]["name"]
     out = [f"# {me} vs {opp}: series brief", "",
            f"Last {s['macro']['games']} games of {opp}. Every line carries its sample size; "
-           f"small samples are noise, not tendencies.", "", "## What they repeat"]
+           f"few games mean little.", "", "## What they repeat"]
     out += [f"- {i['text']}" for i in s["insights"]] or ["- Not enough games for a stable tendency."]
     out += ["", "## Our champions by role", "",
             "| Role | Early (they contest it) | Hold for games 3 to 5 | Contested, expect it gone |", "|---|---|---|---|"]
@@ -73,20 +73,20 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
             pips = "".join(f'<i class="{"w" if n < o["my_win"] else ""}"></i>' for n in range(min(o["my_games"], 10)))
             cells += (f'<div class="cell {o["window"]}"><strong>{e(o["champion"])}</strong>'
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div>'
-                      f'<span class="tag">{o["window"]}, theirs {o["opp_picks"]}/{o["opp_games"]}</span></div>')
+                      f'<span class="tag">{o["window"]}: they pick it {o["opp_picks"]} times in {o["opp_games"]}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
     ask = f"Ban {', '.join(bans[:3])}." if bans else "No champion stands out enough to ban on evidence."
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(me)} vs {e(opp)}: series brief</title><style>{CSS}</style><main>
 <h1>{e(me)} vs {e(opp)}</h1>
 <p class="lead">{e(ask)} Spend {e(named("early", 3) or "nothing")} early, because they contest those. Keep {e(named("hold", 3) or "nothing")} for games 3 to 5.</p>
-<p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the official GRID data. Small samples are noise, so every line shows how many games stand behind it.</p>
+<p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the official GRID data. Few games mean little, so each line shows how many games it rests on.</p>
 <h2>What {e(opp)} keeps picking</h2>
-<p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: if it is wide, we have seen too few games.</p>{strip}
+<p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: a wide line means we have seen too few games.</p>{strip}
 <h2>Our champions, by role</h2>
 <div class="key"><span><s class="early" style="background:#fff4ea"></s>early: they pick it often, use it first</span>
 <span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick it, keep it for games 3 to 5</span>
 <span><s style="border-style:dotted;border-color:#6c7680"></s>contested: likely taken, weaker for us</span></div>
-<p class="mute">Squares are our games on the champion, filled for a win. In hard Fearless a champion used is gone for the series.</p>{rows}
+<p class="mute">Each square is one of our games on the champion, filled if we won. In hard Fearless, a champion played once is gone for the series.</p>{rows}
 <p class="mute">Calls come from the opponent's pick rate, not from a simulation of their replies.</p></main></html>
 """
