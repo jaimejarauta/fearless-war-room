@@ -48,6 +48,10 @@ h2{font:600 18px/1.2 "Avenir Next Condensed","Arial Narrow",system-ui,sans-serif
 """
 
 
+def _picked(n):
+    return "they never pick it" if n == 0 else "they pick it once" if n == 1 else f"they pick it {n} times"
+
+
 def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     from html import escape as e
     s = core.scout(opp_team, last_n, None, my_team)
@@ -73,7 +77,7 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
             pips = "".join(f'<i class="{"w" if n < o["my_win"] else ""}"></i>' for n in range(min(o["my_games"], 10)))
             cells += (f'<div class="cell {o["window"]}"><strong>{e(o["champion"])}</strong>'
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div>'
-                      f'<span class="tag">{o["window"]}: they pick it {o["opp_picks"]} times in {o["opp_games"]}</span></div>')
+                      f'<span class="tag">{o["window"]}: {_picked(o["opp_picks"])} in {o["opp_games"]}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
     ask = f"Ban {', '.join(bans[:3])}." if bans else "No champion stands out enough to ban on evidence."
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
