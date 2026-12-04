@@ -31,6 +31,10 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 | top  | Gnar (3-1)              | Camille (2-1), K'Sante (3-1), Ambessa (2-2) | Rumble (3-4) |
 ```
 
+![Series brief](docs/img/brief.png)
+
+`warroom brief --html Cloud9 "Team Liquid" > brief.html` writes the page above: one self-contained file, no network, prints on one sheet. Squares are our games on a champion, filled for a win; the border style (solid, dashed, dotted) repeats the early, hold and contested words so it does not rely on colour.
+
 ## Quickstart
 
 ```bash
@@ -84,6 +88,6 @@ Open the folder in PyCharm: the shared run configurations in `.idea/runConfigura
 
 ## Layout
 
-`warroom/` package, `web/index.html` UI, `tests/` (36 tests), `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
+`warroom/` package, `web/index.html` UI, `tests/` (37 tests), `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
 
 MIT licensed.

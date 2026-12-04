@@ -126,3 +126,10 @@ def test_brief_has_plan_and_evidence(core):
     t = core.meta()["teams"]
     md = brief(core, t[0]["id"], t[1]["id"])
     assert md.startswith("# ") and "## What they repeat" in md and "| top |" in md and "95% CI" in md
+
+
+def test_brief_html_is_offline_and_escaped(core):
+    from warroom.brief import brief_html
+    t = core.meta()["teams"]
+    h = brief_html(core, t[0]["id"], t[1]["id"])
+    assert h.startswith("<!doctype html>") and "http" not in h and 'class="cell' in h

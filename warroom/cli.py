@@ -46,8 +46,8 @@ def cmd_serve(a):
 
 
 def cmd_brief(a):
-    from .brief import brief
-    print(brief(_core(a), a.team, a.opp), end="")
+    from .brief import brief, brief_html
+    print((brief_html if a.html else brief)(_core(a), a.team, a.opp), end="")
 
 
 def cmd_backtest(a):
@@ -67,6 +67,7 @@ def main(argv=None):
         s.add_argument("--records", default=str(DEFAULT_CACHE))
         s.add_argument("--demo", action="store_true", help="synthetic data, no GRID needed")
         if name == "brief":
+            s.add_argument("--html", action="store_true", help="self-contained one-page HTML instead of Markdown")
             s.add_argument("team", help="our team"), s.add_argument("opp", help="opponent")
         if name == "serve":
             s.add_argument("--port", type=int, default=8780)
