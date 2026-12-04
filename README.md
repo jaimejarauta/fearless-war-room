@@ -11,6 +11,7 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 - **Scout:** what does this opponent repeat? Picks, bans and first picks, split by side and by patch, with a 95% interval on every rate and the sample size next to every finding. First dragon, Herald, grubs, tower and Baron rates. Player pools by role. How their drafting changes in Fearless games 1 to 5 (2-0 sweeps included).
 - **Series plan:** which of our champions to spend early and which to hold for games 3 to 5. A champion the opponent picks in 10% or more of their games is contested: if they take it first, it is gone for us. One they rarely touch is the reserve. Each role also reports how many champions we have 2+ games on, and warns when a best-of-5 would force off-pool picks.
 - **Draft board:** the 20-step draft, a live win probability with the champions and team strength driving it, and ban or pick suggestions on our turns. Ban suggestions use the opponent's habits and our own record against each champion, so they differ by team. Locking a game removes its picks for the rest of the series, and the pool pinch shows how much of each opposing player's top five is already gone.
+- **Series brief:** `warroom brief <ours> <theirs>` prints the same findings as one page of Markdown: what they repeat, and our champions by role as early, hold or contested.
 - **Model check:** the out-of-time backtest below.
 
 ![Series plan](docs/img/plan.png)
@@ -26,6 +27,7 @@ git -C ../stl-hackathon-2026-grid-starter sparse-checkout set lol meta     # abo
 python3 -m venv .venv && source .venv/bin/activate && pip install -e '.[dev]'   # Python 3.12+
 warroom build      # streams the 745 feeds into a git-ignored cache, about 75 s
 warroom serve      # http://127.0.0.1:8780
+warroom brief "Cloud9" "Team Liquid" > brief.md   # one-page series brief to paste to the players
 ```
 
 `warroom serve --demo` runs on synthetic data and says so in the header; the screenshots above come from it. `pytest` needs no GRID file.
@@ -68,6 +70,6 @@ Open the folder in PyCharm: the shared run configurations in `.idea/runConfigura
 
 ## Layout
 
-`warroom/` package, `web/index.html` UI, `tests/` (34 tests), `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
+`warroom/` package, `web/index.html` UI, `tests/` (36 tests), `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
 
 MIT licensed.

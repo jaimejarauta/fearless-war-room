@@ -1,4 +1,4 @@
-"""warroom CLI: build | serve | backtest | synth."""
+"""warroom CLI: build | serve | brief | backtest."""
 from __future__ import annotations
 
 import argparse
@@ -45,6 +45,11 @@ def cmd_serve(a):
     serve(_core(a), port=a.port)
 
 
+def cmd_brief(a):
+    from .brief import brief
+    print(brief(_core(a), a.team, a.opp), end="")
+
+
 def cmd_backtest(a):
     core = _core(a)
     print(json.dumps(core.backtest(), indent=2))
@@ -57,10 +62,12 @@ def main(argv=None):
     b.add_argument("--data"), b.add_argument("--event"), b.add_argument("--limit", type=int)
     b.add_argument("--out", default=str(DEFAULT_CACHE))
     b.set_defaults(fn=cmd_build)
-    for name, fn in (("serve", cmd_serve), ("backtest", cmd_backtest)):
+    for name, fn in (("serve", cmd_serve), ("backtest", cmd_backtest), ("brief", cmd_brief)):
         s = sub.add_parser(name)
         s.add_argument("--records", default=str(DEFAULT_CACHE))
         s.add_argument("--demo", action="store_true", help="synthetic data, no GRID needed")
+        if name == "brief":
+            s.add_argument("team", help="our team"), s.add_argument("opp", help="opponent")
         if name == "serve":
             s.add_argument("--port", type=int, default=8780)
         s.set_defaults(fn=fn)

@@ -119,3 +119,10 @@ def test_no_licensed_data_tracked_in_git():
            or f.endswith(("ids.txt",)) or "records.json" in f
            or f.startswith(("meta/", "lol/", "val/", "stl-", "export/", "cache/"))]
     assert bad == []
+
+
+def test_brief_has_plan_and_evidence(core):
+    from warroom.brief import brief
+    t = core.meta()["teams"]
+    md = brief(core, t[0]["id"], t[1]["id"])
+    assert md.startswith("# ") and "## What they repeat" in md and "| top |" in md and "95% CI" in md

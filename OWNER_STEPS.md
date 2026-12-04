@@ -1,6 +1,6 @@
 # OWNER_STEPS: what only you can do (deadline 2027-01-12 11:00 PST = 20:00 in Spain)
 
-Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo with one commit and no remote. Tests: 30 passing. Do these in order. Nothing below has been done for you.
+Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo and no remote. Tests: 36 passing. Do these in order. Nothing below has been done for you.
 
 ## 1. Join the hackathon on Devpost
 1. Open https://cloud9.devpost.com/ and click **Join hackathon**. Log in or click **Sign up** to create a free Devpost account, then accept the hackathon terms yourself.
@@ -24,6 +24,8 @@ and read it with `security find-generic-password -s grid-api-key -w`. The curren
 2. In PyCharm choose **File > Open** and select `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains.nosync`. Set the interpreter to `.venv` (Python 3.14) under **Settings > Project > Python Interpreter**.
 3. Run the shared configurations **Tests** and **Serve War Room** from the run dropdown. Set a breakpoint in `warroom/ingest.py` and debug `warroom build --limit 5` once. Optionally try **Junie** (JetBrains AI tool window) on one small refactor, and JetBrains Air (https://www.jetbrains.com/air/).
 4. Be honest: open `docs/AI_WORKFLOW_STORY.md` and `docs/DEVPOST_SUBMISSION.md`, find the `[OWNER: ...]` markers and replace them with exactly what you did (and delete what you did not). Judges rate the "Technological Implementation" criterion on JetBrains usage, so real PyCharm/Junie use matters. Commit the `.idea/` and `.junie/` folders (already included).
+
+## 3b. Optional 15 s in the video: `warroom brief "Cloud9" "Team Liquid"` in the terminal shows the one-page output a coach would paste to the players.
 
 ## 4. Rebuild and smoke test (optional, ~2 min)
 ```bash
