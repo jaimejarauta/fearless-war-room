@@ -1,6 +1,6 @@
 # Devpost submission text (paste into the form)
 
-[OWNER: NOT READY TO SUBMIT until three things exist: (1) real JetBrains usage described below, (2) a public GitHub repo with its URL, (3) a public demo video URL. Only you can do these; see OWNER_STEPS.md. Delete this note when done.]
+[OWNER: NOT READY TO SUBMIT until three things exist: (1) real JetBrains usage described below, (2) [done: public repo created], (3) a public demo video URL. Only you can do these; see OWNER_STEPS.md. Delete this note when done.]
 
 **Category:** Category 2 (LoL): Macro Scouting and Draft Management System
 **Project name:** Fearless War Room
@@ -28,7 +28,7 @@ The tool reads the match feeds once, rebuilds each draft in order, and finds Fea
 Other AI coding assistants (including Codex and Gemini) are described in `docs/AI_WORKFLOW_STORY.md`.
 
 ## Links
-- Repo (public, MIT): [OWNER: paste the public repo URL once you have created it]
+- Repo (public, MIT): https://github.com/jaimejarauta/fearless-war-room
 - Demo video (YouTube, under 3 min): [OWNER: paste the public video URL once recorded]
 - Working build: the repo with install steps (README quickstart); data comes from the official starter repo, no key needed. A synthetic `--demo` mode runs without it.
 - Bonus (Best AI-Powered Workflow Story): direct URL to `docs/AI_WORKFLOW_STORY.md` on GitHub: [OWNER: paste URL once the repo is public]
