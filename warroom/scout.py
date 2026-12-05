@@ -244,7 +244,7 @@ def jungle(records, team_id, last_n=None, side=None) -> dict:
             if xy:
                 zones[zone(s, *xy)] += 1
         times.append({"t": t, "readings": sum(zones.values()), "games": len(games),
-                      "zones": [{"zone": z, "count": c} for z, c in zones.most_common(3)]})
+                      "zones": [{"zone": z, "count": c} for z, c in zones.most_common()]})
     first = {o: {"games": 0, "whens": [], "readings": 0, "near_pit": 0} for o in PITS}
     for r, sd in games:  # the first big objective of each game, grouped by which one it was
         mine = sorted((o for o in r["objectives"] if o["side"] == sd and o["obj"] in PITS), key=lambda o: o["t"])

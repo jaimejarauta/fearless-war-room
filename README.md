@@ -24,7 +24,7 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 ```
 - Picks Rakan in 9/40 games (22%, 95% CI 12%-38%); wins 7/9. Ban candidate, unless we plan to play it ourselves.
 - Their jungler is most often on: own top side at 1:30 (10 of 21), own bot side at 2:30 (4 of 10), own top side at 3:15 (12 of 37). Counts are games with a position reading near that time.
-- Their first big objective is usually dragon (19 of 39 games, median 8:40). Thirty seconds before it their jungler is already at the pit in 18 of 28 games with a reading.
+- In 19 games their first big objective was the dragon (median 7:48). In those games their jungler is near the pit shortly before it in 13 of 13 games with a reading.
 
 | Role | Early (they contest it) | Hold (for the last three games) | Contested, expect it gone |
 | top  | Gnar (3-1)              | Camille (2-1), K'Sante (3-1), Ambessa (2-2) | Rumble (3-4) |

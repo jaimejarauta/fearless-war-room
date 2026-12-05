@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from . import model as M
 from . import recommend as R
 from . import scout as S
+from .brief import plan_champions
 from .fearless import FearlessSeries
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -131,9 +132,13 @@ class Core:
             opp_team = red if my_side == "blue" else blue
             if my_team and opp_team:
                 if action == "ban" and side == my_side:
-                    recs = R.recommend_bans(self.records, self.model, my_team, opp_team, used)
+                    plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked)})
+                    recs = R.recommend_bans(self.records, self.model, my_team, opp_team, used | plan_champions(plan))
                 elif action == "pick" and side == my_side:
-                    recs = R.recommend_picks(self.records, self.model, my_team, used)
+                    rl = R.champion_roles(self.records)
+                    filled = {rl.get(c) for c in picks[my_side]}
+                    recs = R.recommend_picks(self.records, self.model, my_team, used,
+                                             open_roles={r for r in S.ROLES if r not in filled})
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked),
                 "first_selection": first}
 

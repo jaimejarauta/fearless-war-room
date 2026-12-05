@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from warroom.app import DRAFT_ORDER, draft_order
+from warroom.app import DRAFT_ORDER, SIDE, draft_order
 
 
 def test_draft_order_shape():
@@ -222,3 +222,52 @@ def test_last_game_labels_say_play_now(core):
     last = core.series_plan({"my_team": me, "opp_team": opp, "played": 4})["advice"]["label"]
     assert last["early"] == last["hold"] == "play now"
     assert core.series_plan({"my_team": me, "opp_team": opp})["advice"]["label"]["hold"] == "hold"
+
+
+def _draft_until_my_last_pick(core):
+    """A legal blue-first draft cut right before blue's fifth pick, built from a real record's champions."""
+    from warroom.recommend import champion_roles
+    roles, order = champion_roles(core.records), draft_order("blue")
+    pool = sorted(roles, key=lambda c: (roles[c], c))
+    by_role = {r: [c for c in pool if roles[c] == r] for r in ("top", "jng", "mid", "bot", "sup")}
+    mine = [by_role[r][0] for r in ("top", "jng", "bot", "sup")]  # blue fills everything but mid
+    rest = iter(c for c in pool if c not in mine)
+    steps, nb = [], 0
+    for action, sd in order:
+        if action == "pick" and sd == "b":
+            if nb == 4:
+                break
+            c, nb = mine[nb], nb + 1
+        else:
+            c = next(rest)
+        steps.append({"action": action, "side": SIDE[sd], "champion": c})
+    return steps, roles
+
+
+def test_pick_advice_only_for_open_roles(core):
+    me, opp = _pair(core)
+    steps, roles = _draft_until_my_last_pick(core)
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
+    assert out["next"]["action"] == "pick"
+    assert {roles[x["champion"]] for x in out["recommendations"]} <= {"mid"}
+
+
+def test_ban_advice_skips_champions_in_our_plan(core):
+    from warroom.brief import plan_champions
+    me, opp = _pair(core)
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": [], "locked": []})
+    ours = plan_champions(core.series_plan({"my_team": me, "opp_team": opp}))
+    assert not {x["champion"] for x in out["recommendations"]} & ours
+
+
+def test_jungle_tie_of_many_zones_says_how_many_more():
+    from warroom.recommend import _zone_text
+    top = [{"zone": z} for z in "abcde"]
+    assert _zone_text(top) == "a, b, c and 2 more"
+    assert _zone_text(top[:2]) == "a or b" and _zone_text(top[:1]) == "a"
+
+
+def test_print_css_keeps_champion_grid_in_columns():
+    from warroom.brief import CSS
+    printed = CSS[CSS.index("@media print"):]
+    assert ".row{grid-template-columns:44px repeat(5,1fr)!important" in printed

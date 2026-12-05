@@ -9,9 +9,14 @@ def _source(core) -> str:
     return "synthetic demo data, not real matches" if "SYNTH" in core.source.upper() else "official GRID data"
 
 
+def plan_champions(plan) -> set[str]:
+    """Champions the series plan says to play (early or hold)."""
+    return {o["champion"] for r in ROLES for o in plan["roles"][r]["options"] if o["window"] in ("early", "hold")}
+
+
 def _ban_split(s, plan):
     """Ban candidates from the opponent's habits, split by whether they are also in our plan (never both ban and pick)."""
-    ours = {o["champion"] for r in ROLES for o in plan["roles"][r]["options"] if o["window"] in ("early", "hold")}
+    ours = plan_champions(plan)
     cands = [i["head"].split(":")[0] for i in s["insights"] if i.get("tag") == "ban"]
     return [c for c in cands if c not in ours], [c for c in cands if c in ours]
 
@@ -76,7 +81,8 @@ h2{font:600 18px/1.2 "Avenir Next Condensed","Arial Narrow",system-ui,sans-serif
 .tag{font-size:12px;color:#3d4852}.pips{display:flex;gap:2px;margin:4px 0 2px}.pips i{width:9px;height:9px;border:1.5px solid #1d2329;box-sizing:border-box}.pips i.w{background:#1d2329}
 .key{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 4px;font-size:13px}.key span{display:flex;align-items:center;gap:6px}.key s{display:inline-block;width:26px;height:14px;border:2px solid;text-decoration:none}
 @media(max-width:760px){.row{grid-template-columns:1fr}.pick{grid-template-columns:90px 1fr}}
-@media print{body{background:#fff}main{padding:0}}
+@media print{body{background:#fff;font-size:12px}main{padding:0;max-width:none}.row{grid-template-columns:44px repeat(5,1fr)!important;gap:4px;margin:3px 0;break-inside:avoid}
+.pick{grid-template-columns:110px 1fr 150px!important}.cell{min-height:0;padding:3px 5px;break-inside:avoid}h2{margin-top:14px;break-after:avoid}}
 """
 
 

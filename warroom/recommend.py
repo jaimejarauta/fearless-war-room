@@ -152,12 +152,13 @@ def opp_team_name(model: DraftModel, team_id: str) -> str:
 
 
 def recommend_picks(records, model: DraftModel, my_team, unavailable: set[str], role: str | None = None,
-                    last_n: int | None = 40, top_k: int = 6, since: str | None = None) -> list[dict]:
+                    last_n: int | None = 40, top_k: int = 6, since: str | None = None,
+                    open_roles: set[str] | None = None) -> list[dict]:
     n, base, cnt, win = _usage(records, my_team, last_n, since)
     roles = champion_roles(records)
     rows = []
     for c, k in cnt.items():
-        if c in unavailable or (role and roles.get(c) != role):
+        if c in unavailable or (role and roles.get(c) != role) or (open_roles is not None and roles.get(c) not in open_roles):
             continue
         comfort = _logit(shrink(win[c], k, base, 6.0)) - _logit(base)
         strength = model.champion_effect(c)
@@ -167,6 +168,14 @@ def recommend_picks(records, model: DraftModel, my_team, unavailable: set[str], 
                      "why": f"Played {k}/{n} times, won {win[c]}."})
     rows.sort(key=lambda r: -r["score"])
     return rows[:top_k]
+
+
+def _zone_text(top: list[dict]) -> str:
+    """Name tied zones: up to three, then how many more."""
+    names = [z["zone"] for z in top]
+    if len(names) > 3:
+        return f"{', '.join(names[:3])} and {len(names) - 3} more"
+    return " or ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 def insights(records, opp_team: str, my_team: str | None = None, last_n: int | None = 40,
@@ -211,7 +220,7 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
     for x in j["times"]:
         if x["readings"] >= 5:
             top = [z for z in x["zones"] if z["count"] == x["zones"][0]["count"]]  # a tie names every tied zone
-            seen.append((x["t"], x["readings"], x["games"], " or ".join(z["zone"] for z in top), top[0]["count"], len(top) > 1))
+            seen.append((x["t"], x["readings"], x["games"], _zone_text(top), top[0]["count"], len(top) > 1))
     if seen:
         parts = ", ".join(f"{z} at {clock(t)} ({c} of {k}{' each' if tie else ''}, from {g} games)" for t, k, g, z, c, tie in seen)
         add("macro", f"Their jungler is most often on: {parts}. Counts are games with a position reading near that time; "
@@ -221,7 +230,7 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
         fo = j["first_objective"][obj]
         if fo["readings"] >= 5:
             add("macro", f"In {fo['games']} games their first big objective was the {label} (median {clock(round(fo['median_time_s']))}). "
-                f"In those games their jungler is near the pit thirty seconds earlier in {fo['near_pit']} of {fo['readings']} games with a reading.",
+                f"In those games their jungler is near the pit shortly before it in {fo['near_pit']} of {fo['readings']} games with a reading.",
                 fo["readings"], f"Before first {label}: jungler near the pit {fo['near_pit']}/{fo['readings']}", "jungle")
     g = {row["game"]: row for row in f["by_game"]}
     if 1 in g and 3 in g and g[3]["games"] >= 5:
