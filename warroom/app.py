@@ -129,8 +129,10 @@ class Core:
         # our picked champions' roles: the user's own correction wins, then this team's history of the champion
         mine = [s for s in steps if s["action"] == "pick" and s["side"] == my_side]
         my_id = S.find_team(self.records, (blue if my_side == "blue" else red) or "")
-        pick_roles = R.assign_picked([s["champion"] for s in mine], R.role_counts(self.records, my_id),
-                                     {s["champion"]: s["role"] for s in mine if s.get("role")})
+        by_role = {s["role"]: s["champion"] for s in mine if s.get("role")}  # two picks set to one role: the newest wins
+        fixed = {c: r for r, c in by_role.items()}
+        note = "Two picks were set to the same role, so the older one was placed again." if len(fixed) < sum(1 for s in mine if s.get("role")) else None
+        pick_roles = R.assign_picked([s["champion"] for s in mine], R.role_counts(self.records, my_id), fixed)
         if step < len(order):
             action, sd = order[step]
             side = SIDE[sd]
@@ -145,7 +147,7 @@ class Core:
                     recs = R.recommend_picks(self.records, self.model, my_team, used,
                                              open_roles={r for r in S.ROLES if r not in pick_roles.values()})
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked), "pick_roles": pick_roles,
-                "first_selection": first}
+                "first_selection": first, "note": note}
 
     def pool_health(self, body: dict) -> dict:
         tid = S.find_team(self.records, body["team"])

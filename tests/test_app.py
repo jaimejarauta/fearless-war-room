@@ -323,3 +323,14 @@ def test_feb9_neeko_mid_leaves_support_open():
                       "first_selection": first, "draft": cut, "locked": []})
     assert out["pick_roles"]["Neeko"] == "mid"
     assert out["recommendations"] and {x["role"] for x in out["recommendations"]} == {"sup"}
+
+
+def test_two_picks_set_to_the_same_role_keep_the_newest(core):
+    me, opp = _pair(core)
+    steps, _ = _draft_until_my_last_pick(core)
+    mine = [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "blue"]
+    forced = [{**s, "role": "top"} if s["champion"] in mine[:2] else s for s in steps]
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": forced, "locked": []})
+    assert out["pick_roles"][mine[1]] == "top" and out["pick_roles"][mine[0]] != "top"
+    assert len(set(out["pick_roles"].values())) == len(mine)
+    assert out["note"]
