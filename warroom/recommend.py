@@ -74,7 +74,7 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
 
 
 def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] | None = None,
-                last_n: int | None = 40, per_role: int = 5) -> dict:
+                last_n: int | None = 40, per_role: int = 5, played: int | None = None) -> dict:
     """Series-level Fearless plan: which of our champions to spend early and which to hold for games 3-5.
 
     A champion the opponent contests is lost to us once they pick it in an earlier game, so we play it first
@@ -83,6 +83,9 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
     A champion appears under one role only (where we have played it most): in Fearless it is gone for every role.
     """
     locked = locked or set()
+    if played is None:  # both teams lock 5 picks a game, so locks alone tell how many games are done
+        played = len(locked) // 10
+    left = max(1, 5 - played)
     _, _, opp_cnt, _ = _usage(records, opp_team, last_n)
     opp_n = max(1, len(team_games(records, opp_team, last_n=last_n)))
     n, base, cnt, win = _usage(records, my_team, last_n)
@@ -120,8 +123,8 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
                 else:
                     r["window"] = "hold"
         plan[role] = {"options": rows, "depth": deep,
-                      "warning": f"Only {deep} champion(s) with 2+ games here: a best-of-5 may need off-pool picks." if deep < 5 else None}
-    return {"my_team": my_team, "opp_team": opp_team, "roles": plan}
+                      "warning": f"Only {deep} champion(s) with 2+ games here and {left} game(s) left: may need off-pool picks." if deep < left else None}
+    return {"my_team": my_team, "opp_team": opp_team, "games_left": left, "roles": plan}
 
 
 def opp_team_name(model: DraftModel, team_id: str) -> str:
@@ -164,7 +167,7 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
         if row["count"] >= 4:
             add("draft", f"Picks {row['champion']} in {row['count']}/{n} games ({row['rate']['p']:.0%}, 95% CI "
                 f"{row['rate']['lo']:.0%}-{row['rate']['hi']:.0%}); wins {row['win']['k']}/{row['win']['n']}. "
-                + ("Priority ban candidate." if row["win"]["p"] >= 0.5 else
+                + ("Ban candidate, unless we plan to play it ourselves." if row["win"]["p"] >= 0.5 else
                    "Heavy use but poor results: leaving it open may be fine."), n,
                 f"{row['champion']}: {row['count']}/{n} picks, won {row['win']['k']}/{row['win']['n']}",
                 "ban" if row["win"]["p"] >= 0.5 else "leave open")
@@ -179,7 +182,8 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
         if r["n"] >= 8 and (r["p"] >= 0.62 or r["p"] <= 0.38):
             t = f", median at {m[key]['median_time_s']/60:.1f} min" if m[key]["median_time_s"] else ""
             add("macro", f"Takes {label} in {r['k']}/{r['n']} games ({r['p']:.0%}){t}. "
-                + ("Contest early." if r["p"] >= 0.62 else "Early priority is not their strength."), r["n"],
+                + (f"Plan lane priority and vision for it a minute before {m[key]['median_time_s']/60 - 1:.0f}:00." if r["p"] >= 0.62 and m[key]["median_time_s"]
+                   else "Contest early." if r["p"] >= 0.62 else "Early priority is not their strength: a chance to take it first."), r["n"],
                 f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", "contest" if r["p"] >= 0.62 else "weak spot")
     g = {row["game"]: row for row in f["by_game"]}
     if 1 in g and 3 in g and g[3]["games"] >= 5:

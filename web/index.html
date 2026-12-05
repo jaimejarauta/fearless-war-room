@@ -195,7 +195,7 @@ async function plan(){
   if(me==opp){$('#p_out').className='empty';$('#p_out').textContent='Choose two different teams.';return}
   const same=(me==$('#d_blue').value&&opp==$('#d_red').value)||(me==$('#d_red').value&&opp==$('#d_blue').value);
   const locked=same?ST.locked:[],my=++PREQ;
-  const r=await api('/api/plan',{my_team:me,opp_team:opp,locked});
+  const r=await api('/api/plan',{my_team:me,opp_team:opp,locked,played:same?ST.games.length:0});
   if(my!=PREQ)return;
   if(r.error){$('#p_out').className='empty';$('#p_out').textContent=r.error;return}
   $('#p_out').className='';

@@ -2,6 +2,29 @@
 from __future__ import annotations
 
 ROLES = ("top", "jng", "mid", "bot", "sup")
+OBJ = (("first_herald", "Herald"), ("first_grub", "Void Grubs"), ("first_dragon", "dragon"), ("first_tower", "tower"))
+
+
+def _source(core) -> str:
+    return "synthetic demo data, not real matches" if "SYNTH" in core.source.upper() else "official GRID data"
+
+
+def _ban_split(s, plan):
+    """Ban candidates from the opponent's habits, split by whether they are also in our plan (never both ban and pick)."""
+    ours = {o["champion"] for r in ROLES for o in plan["roles"][r]["options"] if o["window"] in ("early", "hold")}
+    cands = [i["head"].split(":")[0] for i in s["insights"] if i.get("tag") == "ban"]
+    return [c for c in cands if c not in ours], [c for c in cands if c in ours]
+
+
+def _macro_lines(s):
+    """Objective timing findings plus the honest gap: the feed carries no jungle positions."""
+    out = [f"- {i['text']}" for i in s["insights"] if i["kind"] == "macro"]
+    for k, label in OBJ:
+        m = s["macro"][k]
+        if m["n"] and m["median_time_s"] and not any(label in i["text"] for i in s["insights"] if i["kind"] == "macro"):
+            out.append(f"- First {label}: {m['k']}/{m['n']} games, median {m['median_time_s'] / 60:.1f} min.")
+    return out + ["- Jungle pathing is not in the data feed. First Herald, Grubs and dragon timing is the closest signal "
+                  "of where their jungler is early."]
 
 
 def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
@@ -12,6 +35,13 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
            f"Last {s['macro']['games']} games of {opp}. Every line carries its sample size; "
            f"few games mean little.", "", "## What they repeat"]
     out += [f"- {i['text']}" for i in s["insights"]] or ["- Not enough games for a stable tendency."]
+    bans, keep = _ban_split(s, plan)
+    out += ["", "## Suggested bans (only if they fit our plan)"]
+    out += [f"- Consider banning {', '.join(bans[:3])}: they pick them often and win with them, and we do not plan to play them."
+            if bans else "- No champion stands out enough to ban on evidence."]
+    if keep:
+        out += [f"- {', '.join(keep)}: they pick it a lot, but it is in our plan. Either play it early or ban it, not both."]
+    out += ["", "## Objectives and early game", *_macro_lines(s)]
     out += ["", "## Our champions by role", "",
             "| Role | Early (they contest it) | Hold for games 3 to 5 | Contested, expect it gone |", "|---|---|---|---|"]
     for role in ROLES:
@@ -22,7 +52,7 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     warn = [f"- {r}: {plan['roles'][r]['warning']}" for r in ROLES if plan["roles"][r]["warning"]]
     if warn:
         out += ["", "## Pool warnings", *warn]
-    out += ["", "Brackets are our win-loss on the champion. Source: official GRID data, "
+    out += ["", f"Brackets are our win-loss on the champion. Source: {_source(core)}, "
             "calls come from the opponent's pick rate, not from a simulation of their replies."]
     return "\n".join(out) + "\n"
 
@@ -79,14 +109,20 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div>'
                       f'<span class="tag">{o["window"]}: {_picked(o["opp_picks"])} in {o["opp_games"]}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
-    ask = f"Ban {', '.join(bans[:3])}." if bans else "No champion stands out enough to ban on evidence."
+    bans, keep = _ban_split(s, plan)
+    ask = (f"If it fits our plan, consider banning {', '.join(bans[:3])}." if bans
+           else "No champion stands out enough to ban on evidence.")
+    if keep:
+        ask += f" {', '.join(keep)} is in our plan too: play it or ban it, not both."
+    macro = "".join(f"<li>{e(l[2:])}</li>" for l in _macro_lines(s))
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(me)} vs {e(opp)}: series brief</title><style>{CSS}</style><main>
 <h1>{e(me)} vs {e(opp)}</h1>
 <p class="lead">{e(ask)} Spend {e(named("early", 3) or "nothing")} early, because they contest those. Keep {e(named("hold", 3) or "nothing")} for games 3 to 5.</p>
-<p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the official GRID data. Few games mean little, so each line shows how many games it rests on.</p>
+<p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the {e(_source(core))}. Few games mean little, so each line shows how many games it rests on.</p>
 <h2>What {e(opp)} keeps picking</h2>
 <p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: a wide line means we have seen too few games.</p>{strip}
+<h2>Objectives and early game</h2><ul class="mute">{macro}</ul>
 <h2>Our champions, by role</h2>
 <div class="key"><span><s class="early" style="background:#fff4ea"></s>early: they pick it often, use it first</span>
 <span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick it, keep it for games 3 to 5</span>

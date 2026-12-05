@@ -133,3 +133,43 @@ def test_brief_html_is_offline_and_escaped(core):
     t = core.meta()["teams"]
     h = brief_html(core, t[0]["id"], t[1]["id"])
     assert h.startswith("<!doctype html>") and "http" not in h and 'class="cell' in h
+
+
+def _pair(core):
+    t = core.meta()["teams"]
+    return t[0]["id"], t[1]["id"]
+
+
+def test_brief_never_bans_a_champion_in_our_plan(core):
+    from warroom.brief import _ban_split
+    me, opp = _pair(core)
+    s = core.scout(opp, 40, None, me)
+    plan = core.series_plan({"my_team": me, "opp_team": opp})
+    ours = {o["champion"] for r in plan["roles"].values() for o in r["options"] if o["window"] in ("early", "hold")}
+    bans, keep = _ban_split(s, plan)
+    assert not set(bans) & ours and set(keep) <= ours
+
+
+def test_series_warning_counts_games_left(core):
+    me, opp = _pair(core)
+    first = core.series_plan({"my_team": me, "opp_team": opp})
+    last = core.series_plan({"my_team": me, "opp_team": opp, "played": 4})
+    assert first["games_left"] == 5 and last["games_left"] == 1
+    assert sum(bool(r["warning"]) for r in last["roles"].values()) <= sum(bool(r["warning"]) for r in first["roles"].values())
+    inferred = core.series_plan({"my_team": me, "opp_team": opp, "locked": [f"c{i}" for i in range(40)]})
+    assert inferred["games_left"] == 1
+
+
+def test_picker_lists_champions_seen_only_in_bans(core):
+    banned = {d["champion"] for r in core.records for d in r["draft"] if d["action"] == "ban"}
+    assert banned <= set(core.meta()["champions"])
+
+
+def test_brief_labels_synthetic_source_and_macro(core):
+    from warroom.brief import brief, brief_html
+    me, opp = _pair(core)
+    from warroom.app import Core
+    demo = Core(core.records, source="SYNTHETIC DEMO DATA (not real matches)")
+    for h in (brief(demo, me, opp), brief_html(demo, me, opp)):
+        assert "synthetic demo data" in h and "official GRID" not in h and "Jungle pathing" in h
+    assert "official GRID data" in brief(Core(core.records, source="GRID"), me, opp)

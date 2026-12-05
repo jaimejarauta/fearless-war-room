@@ -48,7 +48,7 @@ class Core:
         teams = sorted(({"id": t, "name": n, "games": counts[t], "elo": round(self.model.elo.get(t))}
                         for t, n in names.items()), key=lambda x: -x["games"])
         return {"source": self.source, "games": len(self.records), "teams": teams,
-                "champions": sorted(self.model.cidx), "patches": sorted({r["patch"] for r in self.records}),
+                "champions": sorted(set(self.model.cidx) | {d["champion"] for r in self.records for d in r["draft"] if d["champion"]}), "patches": sorted({r["patch"] for r in self.records}),
                 "roles": R.champion_roles(self.records),
                 "first_date": self.records[0]["date"][:10], "last_date": self.records[-1]["date"][:10],
                 "draft_order": [{"action": a, "side": SIDE[s]} for a, s in DRAFT_ORDER], "max_games": 5}
@@ -70,7 +70,8 @@ class Core:
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
         if not me or not opp or me == opp:
             raise KeyError("pick two different known teams")
-        return R.plan_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40))
+        return R.plan_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
+                            played=body.get("played"))
 
     def backtest(self) -> dict:
         with self._lock:

@@ -11,9 +11,9 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 ## What it answers
 
 - **Scout:** what does this opponent repeat? Picks, bans and first picks, split by side and by patch, with a 95% interval on every rate and the sample size next to every finding. First dragon, Herald, grubs, tower and Baron rates. Player pools by role. How their drafting changes in Fearless games 1 to 5 (2-0 sweeps included).
-- **Series plan:** which of our champions to spend early and which to hold for games 3 to 5. A champion the opponent picks in 10% or more of their games is contested: if they take it first, it is gone for us. One they rarely touch is the reserve. Each role also reports how many champions we have 2+ games on, and warns when a best-of-5 would force off-pool picks.
+- **Series plan:** which of our champions to spend early and which to hold for games 3 to 5. Inside each role, the champions the opponent picks most often are marked contested: if they take one first, it is gone for us. A champion in our plan is never also suggested as a ban. One they rarely touch is the reserve. Each role also reports how many champions we have 2+ games on, and warns when a best-of-5 would force off-pool picks.
 - **Draft board:** the 20-step draft, a live win probability with the champions and team strength driving it, and ban or pick suggestions on our turns. Ban suggestions use the opponent's habits and our own record against each champion, so they differ by team. Locking a game removes its picks for the rest of the series, and the pool pinch shows how much of each opposing player's top five is already gone.
-- **Series brief:** `warroom brief <ours> <theirs>` prints the same findings as one page of Markdown: what they repeat, and our champions by role as early, hold or contested.
+- **Series brief:** `warroom brief <ours> <theirs>` prints the same findings as one page of Markdown: what they repeat, objective timing, ban suggestions that fit our plan, and our champions by role as early, hold or contested. `--demo` briefs say they are synthetic.
 - **Model check:** the out-of-time backtest below.
 
 ![Series plan](docs/img/plan.png)
@@ -24,8 +24,8 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 `warroom brief "Cloud9" "Team Liquid"` on the real data (excerpt, last 40 games of the opponent):
 
 ```
-- Picks Rakan in 9/40 games (22%, 95% CI 12%-38%); wins 7/9. Priority ban candidate.
-- Takes first Herald in 29/39 games (74%), median at 16.1 min. Contest early.
+- Picks Rakan in 9/40 games (22%, 95% CI 12%-38%); wins 7/9. Ban candidate, unless we plan to play it ourselves.
+- Takes first Herald in 29/39 games (74%), median at 16.1 min. Plan lane priority and vision for it a minute before 15:00.
 
 | Role | Early (they contest it) | Hold for games 3 to 5 | Contested, expect it gone |
 | top  | Gnar (3-1)              | Camille (2-1), K'Sante (3-1), Ambessa (2-2) | Rumble (3-4) |
@@ -36,6 +36,8 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 `warroom brief --html Cloud9 "Team Liquid" > brief.html` writes the page above. It is one file, needs no network and prints on one sheet. Each square is one of our games on a champion, filled if we won. The border style (solid, dashed, dotted) repeats the words early, hold and contested, so the page does not rely on colour.
 
 ## Quickstart
+
+The official data is licensed to registered hackathon participants only: register on Devpost before using it (see docs/DATA.md). `--demo` needs no data.
 
 ```bash
 # Official data goes next to the repo, never inside it (licence, see below)
@@ -88,6 +90,6 @@ Open the folder in PyCharm: the shared run configurations in `.idea/runConfigura
 
 ## Layout
 
-`warroom/` package, `web/index.html` UI, `tests/` (37 tests), `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
+`warroom/` package, `web/index.html` UI, `tests/` (41 tests), `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
 
 MIT licensed.
