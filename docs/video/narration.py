@@ -27,8 +27,9 @@ NARR = {
         ("We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.",) * 2,
     ],
     "jetbrains": [
-        ("We checked the code with PyCharm's inspections and fixed what they found.",) * 2,
-        ("The shared run configurations are in the repository.",) * 2,
+        ("We developed and ran the project in PyCharm.",) * 2,
+        ("Two shared run configurations, Tests and Serve War Room, give everyone the same setup.",) * 2,
+        ("Junie follows the project rules in dot junie slash guidelines.", "Junie follows the project rules in .junie/guidelines.md."),
     ],
     "end": [
         ("It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.",) * 2,

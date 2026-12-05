@@ -22,7 +22,7 @@ def scene(br, name, fn):
 
 def scout(pg, mode):
     if mode == "setup": pg.select_option("#s_team", TL); pg.click("#s_go"); pg.wait_for_timeout(1500); return
-    pg.wait_for_timeout(8000)
+    pg.wait_for_timeout(18000)
     pg.evaluate("window.scrollBy({top:700,behavior:'smooth'})"); pg.wait_for_timeout(3500)
 
 

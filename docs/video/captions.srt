@@ -43,17 +43,21 @@ Everything fits on one page for the players: what the opponent repeats, and what
 We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.
 
 12
-00:01:06,200 --> 00:01:09,897
-We checked the code with PyCharm's inspections and fixed what they found.
+00:01:06,200 --> 00:01:08,718
+We developed and ran the project in PyCharm.
 
 13
-00:01:10,297 --> 00:01:13,412
-The shared run configurations are in the repository.
+00:01:09,118 --> 00:01:14,429
+Two shared run configurations, Tests and Serve War Room, give everyone the same setup.
 
 14
-00:01:14,700 --> 00:01:20,204
-It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
+00:01:14,829 --> 00:01:18,345
+Junie follows the project rules in .junie/guidelines.md.
 
 15
-00:01:20,604 --> 00:01:25,020
+00:01:19,633 --> 00:01:25,137
+It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
+
+16
+00:01:25,537 --> 00:01:29,953
 Fearless War Room. The code is public. Thank you, Cloud9 and JetBrains.

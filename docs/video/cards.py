@@ -18,11 +18,10 @@ cards = {
     "title": page('<div class="bar"></div><h1>Fearless War Room</h1><h2>Scouting and draft planning for League of Legends coaches</h2>'),
     "end": page('<div class="bar"></div><h1>Fearless War Room</h1><h2>github.com/jaimejarauta/fearless-war-room</h2><small style="margin-top:60px">Built with AI coding assistants. Official GRID data. Offline, no paid service.</small>'),
 }
-shot = ROOT / "docs" / "img" / "pycharm-inspections.png"
-if shot.exists(): cards["jb1"] = page(f'<h3>PyCharm inspections run on the project</h3><img src="{shot.as_uri()}">')
-else: print("MISSING", shot, "(jb1 not made; build.py will refuse)")
+cards["jb1"] = page('<h3>In the repository</h3><pre>.idea/runConfigurations/Tests.xml          (pytest)\n.idea/runConfigurations/Serve_War_Room.xml\n.junie/guidelines.md</pre>')
 xml = "\n\n".join(f"{p.name}\n" + p.read_text() for p in sorted((ROOT / ".idea" / "runConfigurations").glob("*.xml")))
-cards["jb2"] = page(f'<h3>Shared run configurations, committed in .idea/runConfigurations</h3><pre>{html.escape(xml)}</pre>')
+cards["jb2"] = page(f'<h3>Shared run configurations, committed in .idea/runConfigurations</h3><pre style="font-size:24px">{html.escape(xml)}</pre>')
+cards["jb3"] = page(f'<h3>.junie/guidelines.md (excerpt)</h3><pre style="font-size:26px;max-width:1700px;white-space:pre-wrap">{html.escape(chr(10).join((ROOT / ".junie" / "guidelines.md").read_text().splitlines()[:5]))}</pre>')
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1920, "height": 1080})
     for n, h in cards.items(): pg.set_content(h); pg.wait_for_timeout(300); pg.screenshot(path=OUT / f"{n}.png")

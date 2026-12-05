@@ -10,7 +10,7 @@ import narration as N
 HERE = Path(__file__).parent; B = HERE / "build"; OUT = HERE / "out"; OUT.mkdir(exist_ok=True); (B / "seg").mkdir(exist_ok=True); (B / "caps").mkdir(exist_ok=True)
 W, H, FPS, SR, BAND = 1920, 1080, 30, 24000, 100
 VISUAL = {"title": ["cards/title.png"], "scout": ["shots/scout.webm"], "plan": ["shots/plan.webm"], "draft": ["shots/draft.webm"], "brief": ["cards/brief.png"],
-          "model": ["shots/model.webm"], "jetbrains": ["cards/jb1.png", "cards/jb2.png"], "end": ["cards/end.png"]}
+          "model": ["shots/model.webm"], "jetbrains": ["cards/jb1.png", "cards/jb2.png", "cards/jb3.png"], "end": ["cards/end.png"]}
 sh = lambda *a: subprocess.run([str(x) for x in a], check=True)
 probe = lambda f: float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]))
 FIT = f"scale={W}:{H - BAND}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:0:#0f1216,fps={FPS},format=yuv420p"
