@@ -1,6 +1,6 @@
 # OWNER_STEPS: what only you can do (deadline 2027-01-12 11:00 PST = 20:00 in Spain)
 
-Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo and no remote. Tests: 55 passing. Do these in order. Nothing below has been done for you.
+Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo and no remote. Tests: 96 passing. Do these in order. Nothing below has been done for you.
 
 ## 1. Join the hackathon on Devpost
 1. Open https://cloud9.devpost.com/ and click **Join hackathon**. Log in or click **Sign up** to create a free Devpost account, then accept the hackathon terms yourself.
