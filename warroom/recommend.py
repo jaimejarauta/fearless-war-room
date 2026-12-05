@@ -129,6 +129,8 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
     left = max(1, 5 - played)
     _, _, opp_cnt, _ = _usage(records, opp_team, last_n)
     opp_n = max(1, len(team_games(records, opp_team, last_n=last_n)))
+    opp_bans = Counter(d["champion"] for r, s in team_games(records, opp_team, last_n=last_n)
+                       for d in r["draft"] if d["action"] == "ban" and d["side"] == s and d["champion"])
     n, base, cnt, win = _usage(records, my_team, last_n)
     pool = pool_for_team(records, my_team, last_n=last_n)
 
@@ -149,7 +151,8 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
             if home[c][0] != role:
                 continue
             rows.append({"champion": c, "role_games": k, "my_games": cnt[c], "my_win": win[c], "score": score(c),
-                         "opp_picks": opp_cnt[c], "opp_games": opp_n, "opp_contest": opp_cnt[c] / opp_n,
+                         "opp_picks": opp_cnt[c], "opp_bans": opp_bans[c], "opp_games": opp_n,
+                         "opp_contest": (opp_cnt[c] + opp_bans[c]) / opp_n,  # a champion they ban is as lost to us as one they pick
                          "also": [r for r in ROLES if r != role and any(x == c for x, _ in pool[r])]})
         deep = sum(1 for r in rows if r["role_games"] >= 2)  # whole unlocked pool, before truncating
         rows.sort(key=lambda r: -r["score"])
@@ -177,14 +180,19 @@ def recommend_picks(records, model: DraftModel, my_team, unavailable: set[str], 
                     open_roles: set[str] | None = None) -> list[dict]:
     n, base, cnt, win = _usage(records, my_team, last_n, since)
     roles = champion_roles(records, my_team)
+    played = Counter((pl["champion"], pl["role"]) for r, s in team_games(records, my_team, last_n=last_n, since=since)
+                     for pl in r["players"][s])
     rows = []
     for c, k in cnt.items():
-        if c in unavailable or (role and roles.get(c) != role) or (open_roles is not None and roles.get(c) not in open_roles):
+        # every role the team really played it in (2+ games); else its usual role
+        mine = [r for r in ROLES if played[(c, r)] >= 2] or [roles.get(c)]
+        mine = [r for r in mine if (not role or r == role) and (open_roles is None or r in open_roles)]
+        if c in unavailable or not mine:
             continue
         comfort = _logit(shrink(win[c], k, base, 6.0)) - _logit(base)
         strength = model.champion_effect(c)
         score = strength + comfort
-        rows.append({"champion": c, "role": roles.get(c), "my_games": k, "my_sample": n,
+        rows.append({"champion": c, "role": max(mine, key=lambda r: played[(c, r)]), "my_games": k, "my_sample": n,
                      "my_win_rate": win[c] / k, "model_strength": strength, "score": score,
                      "why": f"Played {k}/{n} times, won {win[c]}."})
     rows.sort(key=lambda r: -r["score"])

@@ -22,7 +22,7 @@ Python 3.14 reads `.zst` with the standard library (`compression.zstd`); older P
 
 ## What the LoL feed gives us (verified on real files)
 - `team-picked-character` / `team-banned-character` in true draft order (20 per game), with side, team id, champion id and name; `seriesState.games[0].id` gives the game.
-- `meta/games.csv`: winner, patch, sides, scores, `session_valid` flag. `meta/rosters.csv`: five active players per team and game. Order is not reliably top, jng, mid, bot, sup, so roles are assigned per game from each champion's usual role.
+- `meta/games.csv`: winner, patch, sides, scores, `session_valid` flag. `meta/rosters.csv`: five active players per team and game. Order is not reliably top, jng, mid, bot, sup, so roles are inferred per game from the champions each player has played before. Caches built earlier keep the old role labels: rebuild them with `warroom build`.
 - Player positions (`actor.state.game.position`, plus team states) as map coordinates, about every few seconds per active player.
 - Objective events with timestamps (`player-completed-slayRiftHerald`, `...slayVoidGrub`, drakes, Baron, Atakhan, `player-destroyed-tower`), first blood, game clock.
 - Fearless series are detected from the data (no champion picked twice in a series of 3+ games), not assumed.

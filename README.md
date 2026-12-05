@@ -9,7 +9,7 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 ## What it answers
 
 - **Scout:** what does this opponent repeat? Picks, bans and first picks, split by side and by patch, with a 95% interval on every rate and the sample size next to every finding. First dragon, Herald, grubs, tower and Baron rates. Where their jungler is at 1:30, 2:30 and 3:15, and whether he is already at the pit before their first big objective. Player pools by role. How their drafting changes in Fearless games 1 to 5 (2-0 sweeps included).
-- **Series plan:** which of our champions to spend early and which to hold for games 3 to 5. Inside each role, the champions the opponent picks most often are marked contested: if they take one first, it is gone for us. A champion in our plan is never also suggested as a ban. One they rarely touch is the reserve. Each role also reports how many champions we have 2+ games on, and warns when a best-of-5 would force off-pool picks.
+- **Series plan:** which of our champions to spend early and which to hold for games 3 to 5. Inside each role, the champions the opponent picks or bans most often are marked contested: if they take one first, it is gone for us. A champion in our plan is never also suggested as a ban. One they rarely touch is the reserve. Each role also reports how many champions we have 2+ games on, and warns when a best-of-5 would force off-pool picks.
 - **Draft board:** the 20-step draft, a live win probability with the champions and team strength driving it, and ban or pick suggestions on our turns. Ban suggestions use the opponent's habits and our own record against each champion, so they differ by team. Locking a game removes its picks for the rest of the series, and the pool pinch shows how much of each opposing player's top five is already gone.
 - **Series brief:** `warroom brief <ours> <theirs>` prints the same findings as one page of Markdown: what they repeat, objective timing and early jungle position, ban suggestions that fit our plan, and our champions by role as early, hold or contested. `--demo` briefs say they are synthetic.
 - **Model check:** the out-of-time backtest below.
@@ -49,11 +49,11 @@ warroom serve      # http://127.0.0.1:8780
 warroom brief "Cloud9" "Team Liquid" > brief.md   # one-page series brief to paste to the players
 ```
 
-`warroom serve --demo` runs on synthetic data and says so in the header; the screenshots above come from it. `pytest` needs no GRID file.
+`warroom serve --demo` runs on synthetic data and says so in the header; the Scout, plan and draft screenshots above come from it. The brief screenshot is rendered from the real feed. `pytest` needs no GRID file.
 
 ## How it works
 
-1. **Ingest** (`warroom/ingest.py`): one streaming pass per GRID feed (zstd JSON Lines; never loaded whole). Pick/ban events come in true draft order; objective events are timed against the game start from `meta/games.csv`; results, patch, sides and rosters come from the `meta/` tables. Games rolled back by `series-!started-game` and invalid sessions are dropped. Roster order in `meta/rosters.csv` is not always top-jng-mid-bot-sup, so roles are re-assigned per game by matching champions to their usual roles.
+1. **Ingest** (`warroom/ingest.py`): one streaming pass per GRID feed (zstd JSON Lines; never loaded whole). Pick/ban events come in true draft order; objective events are timed against the game start from `meta/games.csv`; results, patch, sides and rosters come from the `meta/` tables. Games rolled back by `series-!started-game` and invalid sessions are dropped. Roster order in `meta/rosters.csv` is not always top-jng-mid-bot-sup, so each player's role is inferred per game from the champions that player has played before (a flex champion takes the role of whoever picked it). A cache built before this change keeps the old labels: run `warroom build` again to rebuild it.
 2. **Fearless detection** (`warroom/fearless.py`): a series is Fearless when no champion is picked twice across 3+ games; the per-team profile also counts 2-game sweeps with no repeat. `FearlessSeries` applies the hard-Fearless lock and computes pool pinch.
 3. **Scouting statistics** (`warroom/scout.py`, `stats.py`): Wilson intervals on every rate, empirical-Bayes shrinkage on small win-rate samples.
 4. **Draft win-probability model** (`warroom/model.py`): L2 logistic regression on a chronological Elo difference (updated only after each game is featurised, so no leakage), a side flag and a signed champion vector (blue picks +1, red picks -1). A half-finished draft just has fewer non-zero entries, so the same model scores the draft live and exposes per-champion logit contributions. Regularisation of both this model and the Elo baseline is chosen on the latest slice of the training data.
@@ -82,7 +82,7 @@ The draft model scores 0.0017 lower log loss per game than an equally tuned Elo 
 
 ## Data licence
 
-The GRID data is licensed only for this hackathon: it is **never committed here** (`.gitignore` blocks the data formats and `cache/`, and a test asserts nothing like that is tracked). Screenshots are rendered from synthetic fixtures. Not endorsed by Riot Games; no Riot artwork is used.
+The GRID data is licensed only for this hackathon: it is **never committed here** (`.gitignore` blocks the data formats and `cache/`, and a test asserts nothing like that is tracked). The Scout, plan and draft screenshots come from synthetic fixtures; the brief screenshot shows findings computed from the real feed, with no raw data. Not endorsed by Riot Games; no Riot artwork is used.
 
 ## JetBrains tools
 

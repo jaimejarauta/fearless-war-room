@@ -334,3 +334,84 @@ def test_two_picks_set_to_the_same_role_keep_the_newest(core):
     assert out["pick_roles"][mine[1]] == "top" and out["pick_roles"][mine[0]] != "top"
     assert len(set(out["pick_roles"].values())) == len(mine)
     assert out["note"]
+
+
+def test_last_edited_role_wins_and_displaced_override_is_reported(core):
+    me, opp = _pair(core)
+    steps, _ = _draft_until_my_last_pick(core)
+    mine = [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "blue"]
+    # the earlier pick was edited last (higher sequence number), so it keeps "top" even though the later slot is newer
+    forced = [{**s, "role": "top", "role_seq": 2 if s["champion"] == mine[0] else 1} if s["champion"] in mine[:2] else s for s in steps]
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": forced, "locked": []})
+    assert out["pick_roles"][mine[0]] == "top" and out["pick_roles"][mine[1]] != "top"
+    assert out["displaced"] == [mine[1]] and out["note"]
+    # once the UI drops the displaced override, nothing is displaced and the winner keeps its role
+    clear = [{k: v for k, v in s.items() if k not in ("role", "role_seq")} if s["champion"] == mine[1] else s for s in forced]
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": clear, "locked": []})
+    assert out["displaced"] == [] and out["pick_roles"][mine[0]] == "top" and out["pick_roles"][mine[1]] != "top"
+
+
+def test_a_ban_can_be_skipped(core):
+    me, opp = _pair(core)
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "locked": [],
+                      "draft": [{"action": "ban", "side": "blue", "champion": None},
+                                {"action": "ban", "side": "red", "champion": None}]})
+    assert out["next"]["step"] == 2 and out["next"]["action"] == "ban"
+    with pytest.raises(ValueError):  # only bans may be skipped
+        picks = [{"action": "ban", "side": s, "champion": None} for s in "blue red blue red blue red".split()]
+        core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "locked": [],
+                    "draft": picks + [{"action": "pick", "side": "blue", "champion": None}]})
+
+
+def test_series_plan_counts_opponent_bans_as_contest(records, core):
+    import copy
+    from warroom import recommend as R, scout as S
+    me, opp = _pair(core)
+    plan = R.plan_series(records, core.model, me, opp)
+    held = next(o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold")
+    recs = copy.deepcopy(records)
+    for r, s in S.team_games(recs, opp):  # they never pick it but ban it every game
+        r["draft"] = [d for d in r["draft"] if not (d["champion"] == held and d["side"] == s)]
+        r["draft"].append({"action": "ban", "side": s, "champion": held, "seq": 99})
+    rows = [o for v in R.plan_series(recs, core.model, me, opp)["roles"].values() for o in v["options"] if o["champion"] == held]
+    assert rows and rows[0]["opp_bans"] > 0 and rows[0]["window"] != "hold"
+
+
+def test_pick_advice_allows_every_role_the_team_really_plays_a_champion(records, core):
+    import copy
+    from collections import Counter
+    from warroom import recommend as R, scout as S
+    me, _ = _pair(core)
+    recs = copy.deepcopy(records)
+    games = S.team_games(recs, me, last_n=40)
+    use = Counter(d["champion"] for r, s in games for d in r["draft"] if d["action"] == "pick" and d["side"] == s)
+    c = use.most_common(1)[0][0]
+    n = 0
+    for r, s in games:  # mostly mid, but two real games in top
+        for pl in r["players"][s]:
+            if pl["champion"] == c:
+                pl["role"] = "top" if n < 2 else "mid"
+                n += 1
+    assert R.champion_roles(recs, me)[c] == "mid"
+    out = R.recommend_picks(recs, core.model, me, set(), open_roles={"top"}, top_k=50)
+    assert c in {x["champion"] for x in out if x["role"] == "top"}
+
+
+def test_brief_keeps_overall_first_dragon_next_to_the_jungle_line():
+    from warroom.brief import _macro_lines
+    m = {"n": 20, "k": 12, "median_time_s": 400}
+    s = {"insights": [{"kind": "macro", "tag": "jungle", "text": "Before first dragon: jungler near the pit."}],
+         "macro": {k: {"n": 0, "k": 0, "median_time_s": None} for k in ("first_herald", "first_grub", "first_tower")} | {"first_dragon": m}}
+    assert any(l.startswith("- First dragon: 12/20") for l in _macro_lines(s))
+
+
+def test_game_one_plan_does_not_claim_a_different_matchup():
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert "is a different matchup" not in html
+
+
+def test_docs_describe_role_inference_and_cache_rebuild():
+    root = Path(__file__).resolve().parent.parent
+    for f in ("README.md", "docs/DATA.md"):
+        t = (root / f).read_text().lower()
+        assert "rebuild" in t and "champion's usual role" not in t and "usual roles" not in t

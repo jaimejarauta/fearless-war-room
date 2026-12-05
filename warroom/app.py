@@ -103,6 +103,8 @@ class Core:
             if st.get("action") != action or st.get("side") != side:
                 raise ValueError(f"step {i + 1} must be a {side} {action}")
             c = st.get("champion")
+            if c is None and action == "ban":  # an explicit "no ban" step
+                continue
             if c not in known:
                 raise ValueError(f"unknown champion {c!r}")
             if c in seen:
@@ -121,7 +123,7 @@ class Core:
         blue, red = body.get("blue_team"), body.get("red_team")
         picks = {"blue": [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "blue"],
                  "red": [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "red"]}
-        used = {s["champion"] for s in steps} | locked
+        used = {s["champion"] for s in steps if s["champion"]} | locked
         pred = self.model.predict(blue, red, picks["blue"], picks["red"])
         step = len(steps)
         nxt = {"done": True}
@@ -129,9 +131,12 @@ class Core:
         # our picked champions' roles: the user's own correction wins, then this team's history of the champion
         mine = [s for s in steps if s["action"] == "pick" and s["side"] == my_side]
         my_id = S.find_team(self.records, (blue if my_side == "blue" else red) or "")
-        by_role = {s["role"]: s["champion"] for s in mine if s.get("role")}  # two picks set to one role: the newest wins
+        # two picks set to one role: the one edited last wins (role_seq from the UI, else the later slot)
+        edits = sorted((s for s in mine if s.get("role")), key=lambda s: s.get("role_seq", steps.index(s)))
+        by_role = {s["role"]: s["champion"] for s in edits}
         fixed = {c: r for r, c in by_role.items()}
-        note = "Two picks were set to the same role, so the older one was placed again." if len(fixed) < sum(1 for s in mine if s.get("role")) else None
+        displaced = [s["champion"] for s in edits if s["champion"] not in fixed]
+        note = "Two picks were set to the same role. The one you changed last kept it; the other was placed again." if displaced else None
         pick_roles = R.assign_picked([s["champion"] for s in mine], R.role_counts(self.records, my_id), fixed)
         if step < len(order):
             action, sd = order[step]
@@ -147,7 +152,7 @@ class Core:
                     recs = R.recommend_picks(self.records, self.model, my_team, used,
                                              open_roles={r for r in S.ROLES if r not in pick_roles.values()})
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked), "pick_roles": pick_roles,
-                "first_selection": first, "note": note}
+                "first_selection": first, "note": note, "displaced": displaced}
 
     def pool_health(self, body: dict) -> dict:
         tid = S.find_team(self.records, body["team"])

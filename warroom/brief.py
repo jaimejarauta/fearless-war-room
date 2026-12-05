@@ -25,6 +25,8 @@ def _macro_lines(s):
     """Objective and early-jungle findings, plus first-objective timing where no finding already covers it."""
     seen = [i["text"] for i in s["insights"] if i["kind"] == "macro"]
     out = [f"- {t}" for t in seen]
+    # the jungle paragraph mentions dragon, but answers another question: only a first-objective finding covers the line
+    seen = [i["text"] for i in s["insights"] if i["kind"] == "macro" and i.get("tag") != "jungle"]
     for k, label in OBJ:
         m = s["macro"][k]
         if m["n"] and m["median_time_s"] and not any(label in t for t in seen):
@@ -87,7 +89,7 @@ h2{font:600 18px/1.2 "Avenir Next Condensed","Arial Narrow",system-ui,sans-serif
 
 
 def _picked(n):
-    return "they never pick it" if n == 0 else "they pick it once" if n == 1 else f"they pick it {n} times"
+    return "they never pick or ban it" if n == 0 else "they pick or ban it once" if n == 1 else f"they pick or ban it {n} times"
 
 
 def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
@@ -120,7 +122,7 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
             cap = f"{o['my_win']}-{lose}, {shown} shown" if shown < o["my_games"] else f"{o['my_win']}-{lose}"
             cells += (f'<div class="cell {o["window"]}"><strong>{e(o["champion"])}</strong>'
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div><span class="tag">{cap}</span><br>'
-                      f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"])} in {o["opp_games"]}</span></div>')
+                      f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"] + o["opp_bans"])} in {o["opp_games"]}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
     bans, keep = _ban_split(s, plan)
     ask = (f"If it fits our plan, consider banning {', '.join(bans[:3])}." if bans
@@ -133,8 +135,8 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     warn = "".join(f"<li>{e(r)}: {e(plan['roles'][r]['warning'])}</li>" for r in ROLES if plan["roles"][r]["warning"])
     warn = f'<h2>Pool warnings</h2><ul class="mute">{warn}</ul>' if warn else ""
     key = ('<span><s class="early" style="background:#fff4ea"></s>play now: last game, nothing to save for</span>' if not adv["keep"] else
-           '<span><s class="early" style="background:#fff4ea"></s>early: they pick it often, use it first</span>\n'
-           '<span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick it, keep it for later</span>')
+           '<span><s class="early" style="background:#fff4ea"></s>early: they pick or ban it often, use it first</span>\n'
+           '<span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick or ban it, keep it for later</span>')
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(me)} vs {e(opp)}: series brief</title><style>{CSS}</style><main>
 <h1>{e(me)} vs {e(opp)}</h1>
