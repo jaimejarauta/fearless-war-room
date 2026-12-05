@@ -62,7 +62,7 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     if warn:
         out += ["", "## Pool warnings", *warn]
     out += ["", f"Brackets are our win-loss on the champion. Source: {_source(core)}, "
-            "calls come from the opponent's pick rate, not from a simulation of their replies."]
+            "calls come from how often the opponent picks or bans each champion, not from a simulation of their replies."]
     return "\n".join(out) + "\n"
 
 
@@ -88,8 +88,9 @@ h2{font:600 18px/1.2 "Avenir Next Condensed","Arial Narrow",system-ui,sans-serif
 """
 
 
-def _picked(n):
-    return "they never pick or ban it" if n == 0 else "they pick or ban it once" if n == 1 else f"they pick or ban it {n} times"
+def _picked(picks, bans, n):
+    s = lambda k, w: f"{k} {w}" if k == 1 else f"{k} {w}s"
+    return f"{s(picks, 'pick')}, {s(bans, 'ban')} in {n}"
 
 
 def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
@@ -122,7 +123,7 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
             cap = f"{o['my_win']}-{lose}, {shown} shown" if shown < o["my_games"] else f"{o['my_win']}-{lose}"
             cells += (f'<div class="cell {o["window"]}"><strong>{e(o["champion"])}</strong>'
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div><span class="tag">{cap}</span><br>'
-                      f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"] + o["opp_bans"])} in {o["opp_games"]}</span></div>')
+                      f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"], o["opp_bans"], o["opp_games"])}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
     bans, keep = _ban_split(s, plan)
     ask = (f"If it fits our plan, consider banning {', '.join(bans[:3])}." if bans
@@ -149,5 +150,5 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
 <div class="key">{key}
 <span><s style="border-style:dotted;border-color:#6c7680"></s>contested: likely taken, weaker for us</span></div>
 <p class="mute">Each square is one of our games on the champion, filled if we won; past ten games the ten squares keep the same win share (the label gives the real record). In hard Fearless, a champion played once is gone for the series.</p>{rows}
-{warn}<p class="mute">Calls come from the opponent's pick rate, not from a simulation of their replies.</p></main></html>
+{warn}<p class="mute">Calls come from how often the opponent picks or bans each champion, not from a simulation of their replies.</p></main></html>
 """

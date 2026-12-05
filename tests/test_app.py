@@ -415,3 +415,53 @@ def test_docs_describe_role_inference_and_cache_rebuild():
     for f in ("README.md", "docs/DATA.md"):
         t = (root / f).read_text().lower()
         assert "rebuild" in t and "champion's usual role" not in t and "usual roles" not in t
+
+
+def test_hold_has_an_absolute_contest_cutoff(records, core):
+    import copy
+    from warroom import recommend as R, scout as S
+    me, opp = _pair(core)
+    role, v = next((k, v) for k, v in R.plan_series(records, core.model, me, opp)["roles"].items() if len(v["options"]) >= 3)
+    target, others = v["options"][0]["champion"], {o["champion"] for o in v["options"][1:]}
+    recs = copy.deepcopy(records)
+    for i, (r, s) in enumerate(S.team_games(recs, opp, last_n=40)):  # rivals in the role always banned, target in a third of games
+        r["draft"] = [d for d in r["draft"] if not (d["side"] == s and d["champion"] in others | {target})]
+        r["draft"] += [{"action": "ban", "side": s, "champion": c, "seq": 90 + j} for j, c in enumerate(others)]
+        if i % 3 == 0:
+            r["draft"].append({"action": "ban", "side": s, "champion": target, "seq": 99})
+    got = next(o for o in R.plan_series(recs, core.model, me, opp)["roles"][role]["options"] if o["champion"] == target)
+    assert 0.3 < got["opp_contest"] < 0.4 and got["window"] != "hold"
+
+
+def test_flex_role_with_one_recent_game_is_offered(records, core):
+    import copy
+    from collections import Counter
+    from warroom import recommend as R, scout as S
+    me, _ = _pair(core)
+    recs = copy.deepcopy(records)
+    games = S.team_games(recs, me, last_n=40)
+    use = Counter(d["champion"] for r, s in games for d in r["draft"] if d["action"] == "pick" and d["side"] == s)
+    c = use.most_common(1)[0][0]
+    n = 0
+    for r, s in games:
+        for pl in r["players"][s]:
+            if pl["champion"] == c:
+                pl["role"] = "top" if n < 1 else "mid"
+                n += 1
+    out = R.recommend_picks(recs, core.model, me, set(), open_roles={"top"}, top_k=50)
+    assert c in {x["champion"] for x in out if x["role"] == "top"}
+
+
+def test_contest_wording_and_noban_button():
+    from warroom.brief import _picked
+    root = Path(__file__).resolve().parent.parent
+    assert _picked(0, 14, 40) == "0 picks, 14 bans in 40"
+    for f in ("web/index.html", "warroom/brief.py", "README.md"):
+        t = (root / f).read_text()
+        assert "pick rate" not in t.lower(), f
+    assert "Opp pick or ban" in (root / "web/index.html").read_text()
+    assert "d_noban').disabled" in (root / "web/index.html").read_text()
+
+
+def test_data_notes_do_not_promise_twenty_events():
+    assert "20 per game" not in (Path(__file__).resolve().parent.parent / "docs/DATA.md").read_text()

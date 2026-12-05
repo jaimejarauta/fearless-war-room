@@ -27,7 +27,7 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 - In 19 games their first big objective was the dragon (median 7:48). In those games their jungler is near the pit shortly before it in 13 of 13 games with a reading.
 
 | Role | Early (they contest it) | Hold (for the last three games) | Contested, expect it gone |
-| top  | Gnar (3-1)              | K'Sante (3-1), Ambessa (2-2), Jayce (1-1) | Rumble (3-4) |
+| top  | Ambessa (2-2)           | Gnar (3-1), K'Sante (3-1) | Rumble (3-4), Jayce (1-1) |
 ```
 
 ![Series brief](docs/img/brief.png)
@@ -58,7 +58,7 @@ warroom brief "Cloud9" "Team Liquid" > brief.md   # one-page series brief to pas
 3. **Scouting statistics** (`warroom/scout.py`, `stats.py`): Wilson intervals on every rate, empirical-Bayes shrinkage on small win-rate samples.
 4. **Draft win-probability model** (`warroom/model.py`): L2 logistic regression on a chronological Elo difference (updated only after each game is featurised, so no leakage), a side flag and a signed champion vector (blue picks +1, red picks -1). A half-finished draft just has fewer non-zero entries, so the same model scores the draft live and exposes per-champion logit contributions. Regularisation of both this model and the Elo baseline is chosen on the latest slice of the training data.
 5. **Recommendations** (`warroom/recommend.py`): ban score = opponent pick probability x (model champion strength + opponent comfort + how we fare against the champion), skipping champions with fewer than 3 games; pick score is only our own comfort plus model strength. On the draft board, the roles our picked champions fill are found by assigning them to distinct roles to maximise their role frequencies, so a flex pick is placed where the team needs it. A flex pick can still land in the wrong role, and the coach can set it by hand. The other side's roles are guesses and are not shown. Locked Fearless champions are never suggested.
-6. **Series plan** (`recommend.plan_series`): for each role, our best champions by comfort plus model strength, tagged early or hold from the opponent's pick rate.
+6. **Series plan** (`recommend.plan_series`): for each role, our best champions by comfort plus model strength, tagged early, hold or contested from how often the opponent picks or bans them (never hold one they take in more than about a quarter of games).
 7. **App** (`warroom/app.py`, `web/index.html`): stdlib HTTP server and one dependency-free HTML page. No network calls, no LLM at runtime, no paid API.
 
 ### Backtest (train on the first 70% of games, test on the next 30%, from 2025-09-13)

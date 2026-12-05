@@ -21,7 +21,7 @@ Python 3.14 reads `.zst` with the standard library (`compression.zstd`); older P
 - If an AI tool allows opting out of training/retention on inputs, it must be turned on (relevant for Gemini: only aggregate numbers are sent, never raw feeds, and nothing in this project calls an LLM at runtime).
 
 ## What the LoL feed gives us (verified on real files)
-- `team-picked-character` / `team-banned-character` in true draft order (20 per game), with side, team id, champion id and name; `seriesState.games[0].id` gives the game.
+- `team-picked-character` / `team-banned-character` in true draft order (up to twenty a game, but some games have gaps, so do not assume a full set), with side, team id, champion id and name; `seriesState.games[0].id` gives the game.
 - `meta/games.csv`: winner, patch, sides, scores, `session_valid` flag. `meta/rosters.csv`: five active players per team and game. Order is not reliably top, jng, mid, bot, sup, so roles are inferred per game from the champions each player has played before. Caches built earlier keep the old role labels: rebuild them with `warroom build`.
 - Player positions (`actor.state.game.position`, plus team states) as map coordinates, about every few seconds per active player.
 - Objective events with timestamps (`player-completed-slayRiftHerald`, `...slayVoidGrub`, drakes, Baron, Atakhan, `player-destroyed-tower`), first blood, game clock.

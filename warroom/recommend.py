@@ -94,6 +94,9 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
     return rows[:top_k]
 
 
+HOLD_MAX = 0.25  # never advise holding a champion the opponent picks or bans in more than about a quarter of games
+
+
 def window_advice(left: int) -> dict:
     """What 'early' and 'hold' mean with `left` games still to play (a best-of-five has five)."""
     if left >= 4:
@@ -120,7 +123,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
 
     A champion the opponent contests is lost to us once they pick it in an earlier game, so we play it first
     or accept losing it; one they rarely touch will still be there later, so it is the reserve. The call is
-    relative within the role (contest-rate rank), because absolute pick rates are small and nearly all alike.
+    mostly relative within the role (contest-rate rank), but never hold above HOLD_MAX.
     A champion appears under one role only (where we have played it most): in Fearless it is gone for every role.
     """
     locked = locked or set()
@@ -162,7 +165,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
             risks = sorted(r["opp_contest"] for r in rows)
             cut = risks[-max(1, round(len(rows) * 0.4))]  # top ~40% of contest rates inside this role
             for r in rows:
-                if r["opp_contest"] > 0 and r["opp_contest"] >= cut:
+                if r["opp_contest"] > 0 and r["opp_contest"] >= cut or r["opp_contest"] > HOLD_MAX:
                     r["window"] = "early" if r["score"] >= med else "contested"
                 else:
                     r["window"] = "hold"
@@ -184,8 +187,8 @@ def recommend_picks(records, model: DraftModel, my_team, unavailable: set[str], 
                      for pl in r["players"][s])
     rows = []
     for c, k in cnt.items():
-        # every role the team really played it in (2+ games); else its usual role
-        mine = [r for r in ROLES if played[(c, r)] >= 2] or [roles.get(c)]
+        # every role the team really played it in (even once: it is open there and a real option); else its usual role
+        mine = [r for r in ROLES if played[(c, r)] >= 1] or [roles.get(c)]
         mine = [r for r in mine if (not role or r == role) and (open_roles is None or r in open_roles)]
         if c in unavailable or not mine:
             continue
