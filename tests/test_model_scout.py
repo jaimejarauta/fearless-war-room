@@ -84,3 +84,35 @@ def test_series_plan_and_tendencies(core, records):
     locked = {opts[0]["champion"]}
     again = core.series_plan({"my_team": a, "opp_team": b, "locked": list(locked)})
     assert all(o["champion"] not in locked for r in again["roles"].values() for o in r["options"])
+
+
+def test_jungle_readings_and_first_objective(records):
+    """The synthetic feed puts blue's jungler in its top jungle and red's in its bot jungle at 1:30, 2:30 and 3:15."""
+    tid = sorted(S.team_ids(records))[0]
+    for side, want in (("blue", "own top side"), ("red", "own bot side")):
+        j = S.jungle(records, tid, side=side)
+        assert all(x["readings"] > 0 and x["zones"][0]["zone"] == want for x in j["times"])
+    jb = S.jungle(records, tid, side="blue")["first_objective"]
+    assert jb["obj"] in ("dragon", "herald") and jb["readings"] > 0 and jb["at_pit"] == jb["readings"]
+    assert S.jungle(records, tid, side="red")["first_objective"]["at_pit"] == 0
+
+
+def test_jungle_insight_states_sample_size(records):
+    tid = sorted(S.team_ids(records))[0]
+    ins = [i for i in R.insights(records, tid) if i["tag"] == "jungle"]
+    assert ins and all(i["n"] >= 5 and ("sample" in i["text"] or "pit" in i["text"]) for i in ins)
+
+
+def test_jungle_on_cached_real_data():
+    import pathlib
+    cache = pathlib.Path(__file__).parent.parent / "cache" / "records.jsonl"
+    if not cache.exists():
+        pytest.skip("no local GRID cache")
+    from warroom import ingest
+    recs = ingest.load(cache)
+    if not recs or "jng_pos" not in recs[0]:
+        pytest.skip("cache built before jungle readings; run warroom build")
+    tid = S.find_team(recs, "Team Liquid")
+    j = S.jungle(recs, tid, last_n=40)
+    assert all(0 < x["readings"] <= x["games"] for x in j["times"][1:])
+    assert j["first_objective"]["readings"] <= j["first_objective"]["games"]

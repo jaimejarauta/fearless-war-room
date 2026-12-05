@@ -23,11 +23,12 @@ Python 3.14 reads `.zst` with the standard library (`compression.zstd`); older P
 ## What the LoL feed gives us (verified on real files)
 - `team-picked-character` / `team-banned-character` in true draft order (20 per game), with side, team id, champion id and name; `seriesState.games[0].id` gives the game.
 - `meta/games.csv`: winner, patch, sides, scores, `session_valid` flag. `meta/rosters.csv`: five active players per team and game. Order is not reliably top, jng, mid, bot, sup, so roles are assigned per game from each champion's usual role.
+- Player positions (`actor.state.game.position`, plus team states) as map coordinates, about every few seconds per active player.
 - Objective events with timestamps (`player-completed-slayRiftHerald`, `...slayVoidGrub`, drakes, Baron, Atakhan, `player-destroyed-tower`), first blood, game clock.
 - Fearless series are detected from the data (no champion picked twice in a series of 3+ games), not assumed.
 
 ## Limits
-- No champion roles or ability data in the feed; roles are inferred from which champions each player plays. No jungle positions either, so pathing cannot be analysed; objective timing is the proxy.
+- No champion roles or ability data in the feed; roles are inferred from which champions each player plays. Player positions are in the feed, but only when a player acts (and for everyone in full-state events), so early jungle readings are sparse samples; War Room reads them at 1:30, 2:30 and 3:15 and before the first big objective, and always shows how many games each count rests on.
 - 58 series are `valid: false`; we skip invalid sessions. Three files hold two feed sessions.
 - Times are derived from wall-clock deltas since `game-started-gameClock` (pauses not removed).
 

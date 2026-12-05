@@ -5,7 +5,7 @@ from collections import Counter
 from math import log
 
 from .model import DraftModel
-from .scout import ROLES, dossier, fearless_profile, macro, pool_for_team, team_games
+from .scout import ROLES, dossier, fearless_profile, jungle, macro, pool_for_team, team_games
 from .stats import shrink
 
 
@@ -73,6 +73,25 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
     return rows[:top_k]
 
 
+def window_advice(left: int) -> dict:
+    """What 'early' and 'hold' mean with `left` games still to play (a best-of-five has five)."""
+    if left >= 4:
+        spend, keep = "in the next game or two", "for the last three games"
+    elif left == 3:
+        spend, keep = "in the next game", "for the last two games"
+    elif left == 2:
+        spend, keep = "in this game", "for the last game"
+    else:
+        return {"spend": "now", "keep": None,
+                "early": "Last game: the opponent contests it, so play it only if it is your best pick.",
+                "hold": "Last game: there is nothing left to save it for, so play it if it is your best pick.",
+                "contested": "Last game: the opponent contests it and our edge is below the role median."}
+    return {"spend": spend, "keep": keep,
+            "early": f"Opponent contests it more than most of our options in this role: spend it {spend}.",
+            "hold": f"Rarely taken by the opponent: should still be open, so keep it {keep}.",
+            "contested": "Opponent contests it but our edge on it is below the role median: do not plan around keeping it."}
+
+
 def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] | None = None,
                 last_n: int | None = 40, per_role: int = 5, played: int | None = None) -> dict:
     """Series-level Fearless plan: which of our champions to spend early and which to hold for games 3-5.
@@ -124,7 +143,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
                     r["window"] = "hold"
         plan[role] = {"options": rows, "depth": deep,
                       "warning": f"Only {deep} champion(s) with 2+ games here and {left} game(s) left: may need off-pool picks." if deep < left else None}
-    return {"my_team": my_team, "opp_team": opp_team, "games_left": left, "roles": plan}
+    return {"my_team": my_team, "opp_team": opp_team, "games_left": left, "advice": window_advice(left), "roles": plan}
 
 
 def opp_team_name(model: DraftModel, team_id: str) -> str:
@@ -185,6 +204,20 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
                 + (f"Plan lane priority and vision for it a minute before {m[key]['median_time_s']/60 - 1:.0f}:00." if r["p"] >= 0.62 and m[key]["median_time_s"]
                    else "Contest early." if r["p"] >= 0.62 else "Early priority is not their strength: a chance to take it first."), r["n"],
                 f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", "contest" if r["p"] >= 0.62 else "weak spot")
+    j = jungle(records, opp_team, last_n=last_n, side=side)
+    clock = lambda t: f"{t // 60}:{t % 60:02d}"
+    seen = [(x["t"], x["readings"], x["zones"][0]) for x in j["times"] if x["readings"] >= 5]
+    if seen:
+        parts = ", ".join(f"{z['zone']} at {clock(t)} ({z['count']} of {k})" for t, k, z in seen)
+        add("macro", f"Their jungler is most often on: {parts}. Counts are games with a position reading near that time; "
+            "positions are logged when a player acts, so each reading is a sample, not a full path.",
+            max(k for _, k, _ in seen), "Early jungler: " + ", ".join(f"{clock(t)} {z['zone']}" for t, _, z in seen), "jungle")
+    fo = j["first_objective"]
+    if fo["obj"] and fo["readings"] >= 5:
+        add("macro", f"Their first big objective is usually {fo['obj']} ({fo['count']} of {fo['games']} games, median "
+            f"{clock(int(fo['median_time_s']))}). Thirty seconds before it their jungler is already at the pit in "
+            f"{fo['at_pit']} of {fo['readings']} games with a reading.", fo["readings"],
+            f"Before first {fo['obj']}: jungler at the pit {fo['at_pit']}/{fo['readings']}", "jungle")
     g = {row["game"]: row for row in f["by_game"]}
     if 1 in g and 3 in g and g[3]["games"] >= 5:
         add("fearless", f"In Fearless game 3 they win {g[3]['win']['k']}/{g[3]['win']['n']} "

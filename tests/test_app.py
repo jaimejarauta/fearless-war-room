@@ -135,6 +135,21 @@ def test_brief_html_is_offline_and_escaped(core):
     assert h.startswith("<!doctype html>") and "http" not in h and 'class="cell' in h
 
 
+def test_brief_html_escapes_team_names(core):
+    from warroom.app import Core
+    from warroom.brief import brief_html
+    recs = [{**r, "blue": {**r["blue"], "name": "A<b>&Co"} if r["blue"]["team_id"] == core.records[0]["blue"]["team_id"] else r["blue"]}
+            for r in core.records]
+    c = Core(recs, source="test")
+    t = c.meta()["teams"]
+    names = [x["name"] for x in t]
+    assert "A<b>&Co" in names
+    me = next(x["id"] for x in t if x["name"] == "A<b>&Co")
+    opp = next(x["id"] for x in t if x["id"] != me)
+    h = brief_html(c, me, opp)
+    assert "A&lt;b&gt;&amp;Co" in h and "A<b>&Co" not in h
+
+
 def _pair(core):
     t = core.meta()["teams"]
     return t[0]["id"], t[1]["id"]
@@ -171,5 +186,32 @@ def test_brief_labels_synthetic_source_and_macro(core):
     from warroom.app import Core
     demo = Core(core.records, source="SYNTHETIC DEMO DATA (not real matches)")
     for h in (brief(demo, me, opp), brief_html(demo, me, opp)):
-        assert "synthetic demo data" in h and "official GRID" not in h and "Jungle pathing" in h
+        assert "synthetic demo data" in h and "official GRID" not in h and "no jungle positions" not in h.lower()
     assert "official GRID data" in brief(Core(core.records, source="GRID"), me, opp)
+
+
+def test_games_left_wording_follows_games_remaining(core):
+    me, opp = _pair(core)
+    early = core.series_plan({"my_team": me, "opp_team": opp})["advice"]
+    late = core.series_plan({"my_team": me, "opp_team": opp, "played": 4})["advice"]
+    assert "last three games" in early["keep"] and early["spend"] != "now"
+    assert late["keep"] is None and "game 1" not in late["early"] and "games 3" not in late["hold"]
+
+
+def test_board_uses_server_warning_and_advice():
+    html = open("web/index.html", encoding="utf-8").read()
+    assert "best-of-5 may need" not in html and "game 1 or 2" not in html and "games 3 to 5" not in html
+    assert "v.warning" in html and "r.advice" in html
+
+
+def test_html_brief_shows_pool_warnings_and_capped_records(core):
+    from warroom.brief import brief_html
+    me, opp = _pair(core)
+    plan = core.series_plan({"my_team": me, "opp_team": opp})
+    h = brief_html(core, me, opp)
+    assert ("Pool warnings" in h) == any(r["warning"] for r in plan["roles"].values())
+    big = {**plan["roles"]["top"]["options"][0], "my_games": 12, "my_win": 6}
+    from warroom.app import Core
+    fresh = Core(core.records, source="test")  # not the shared fixture: we replace its plan
+    fresh.series_plan = lambda _q: {**plan, "roles": {**plan["roles"], "top": {**plan["roles"]["top"], "options": [big]}}}
+    assert "6-6, 10 shown" in brief_html(fresh, me, opp)

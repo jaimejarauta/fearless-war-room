@@ -207,3 +207,59 @@ def macro(records, team_id, patch=None, last_n=None, side=None) -> dict:
         g, e, ts = first[k]
         out["first_" + k] = {**rate(g, e), "median_time_s": median(ts) if ts else None}
     return out
+
+
+# Early jungle readings. Positions are logged when a player acts, so a reading is a sample near the time, not a track.
+JUNGLE_TIMES = (90, 150, 195)  # 1:30, 2:30, 3:15
+READ_WINDOW_S = 15
+PITS = {"grub": (5000, 10400), "herald": (5000, 10400), "dragon": (9900, 4400)}
+PIT_RADIUS = 3000
+
+
+def _reading(samples, t, window=READ_WINDOW_S):
+    """The sample closest to t, if within the window."""
+    best = min(samples, key=lambda s: abs(s[0] - t), default=None)
+    return best[1:] if best and abs(best[0] - t) <= window else None
+
+
+def zone(side, x, y) -> str:
+    """Where a point is, from the team's own point of view. The blue base is bottom-left, red top-right; the river
+    runs along x + y = 15000, and the top lane is on the y > x side."""
+    if x + y < 3500 or x + y > 26500:
+        return "base"
+    if abs(y - x) < 2500:
+        return "middle"
+    own = (x + y < 15000) == (side == "blue")
+    return f"{'own' if own else 'enemy'} {'top' if y > x else 'bot'} side"
+
+
+def jungle(records, team_id, last_n=None, side=None) -> dict:
+    """Where the team's jungler is at set times, and where he is just before the team's first big objective."""
+    games = team_games(records, team_id, last_n=last_n, side=side)
+    times = []
+    for t in JUNGLE_TIMES:
+        zones = Counter()
+        for r, s in games:
+            xy = _reading(r.get("jng_pos", {}).get(s, []), t)
+            if xy:
+                zones[zone(s, *xy)] += 1
+        times.append({"t": t, "readings": sum(zones.values()), "games": len(games),
+                      "zones": [{"zone": z, "count": c} for z, c in zones.most_common(3)]})
+    firsts, at_pit, seen, when = Counter(), 0, 0, []
+    for r, s in games:
+        mine = sorted((o for o in r["objectives"] if o["side"] == s and o["obj"] in PITS), key=lambda o: o["t"])
+        if not mine:
+            continue
+        first = mine[0]
+        firsts[first["obj"]] += 1
+        when.append(first["t"])
+        xy = _reading(r.get("jng_pos", {}).get(s, []), first["t"] - 30, 20)
+        if xy:
+            seen += 1
+            px, py = PITS[first["obj"]]
+            at_pit += (xy[0] - px) ** 2 + (xy[1] - py) ** 2 <= PIT_RADIUS ** 2
+    top = firsts.most_common(1)
+    return {"times": times,
+            "first_objective": {"games": sum(firsts.values()), "obj": top[0][0] if top else None,
+                                "count": top[0][1] if top else 0, "median_time_s": median(when) if when else None,
+                                "readings": seen, "at_pit": at_pit}}

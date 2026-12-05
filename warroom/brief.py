@@ -17,14 +17,14 @@ def _ban_split(s, plan):
 
 
 def _macro_lines(s):
-    """Objective timing findings plus the honest gap: the feed carries no jungle positions."""
-    out = [f"- {i['text']}" for i in s["insights"] if i["kind"] == "macro"]
+    """Objective and early-jungle findings, plus first-objective timing where no finding already covers it."""
+    seen = [i["text"] for i in s["insights"] if i["kind"] == "macro"]
+    out = [f"- {t}" for t in seen]
     for k, label in OBJ:
         m = s["macro"][k]
-        if m["n"] and m["median_time_s"] and not any(label in i["text"] for i in s["insights"] if i["kind"] == "macro"):
+        if m["n"] and m["median_time_s"] and not any(label in t for t in seen):
             out.append(f"- First {label}: {m['k']}/{m['n']} games, median {m['median_time_s'] / 60:.1f} min.")
-    return out + ["- Jungle pathing is not in the data feed. First Herald, Grubs and dragon timing is the closest signal "
-                  "of where their jungler is early."]
+    return out
 
 
 def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
@@ -34,7 +34,8 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     out = [f"# {me} vs {opp}: series brief", "",
            f"Last {s['macro']['games']} games of {opp}. Every line carries its sample size; "
            f"few games mean little.", "", "## What they repeat"]
-    out += [f"- {i['text']}" for i in s["insights"]] or ["- Not enough games for a stable tendency."]
+    # objective and jungle findings have their own section below
+    out += [f"- {i['text']}" for i in s["insights"] if i["kind"] != "macro"] or ["- Not enough games for a stable tendency."]
     bans, keep = _ban_split(s, plan)
     out += ["", "## Suggested bans (only if they fit our plan)"]
     out += [f"- Consider banning {', '.join(bans[:3])}: they pick them often and win with them, and we do not plan to play them."
@@ -42,8 +43,9 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     if keep:
         out += [f"- {', '.join(keep)}: they pick it a lot, but it is in our plan. Either play it early or ban it, not both."]
     out += ["", "## Objectives and early game", *_macro_lines(s)]
+    adv = plan["advice"]
     out += ["", "## Our champions by role", "",
-            "| Role | Early (they contest it) | Hold for games 3 to 5 | Contested, expect it gone |", "|---|---|---|---|"]
+            f"| Role | Early (they contest it) | Hold ({adv['keep'] or 'no later game'}) | Contested, expect it gone |", "|---|---|---|---|"]
     for role in ROLES:
         opts = plan["roles"][role]["options"]
         cell = lambda w: ", ".join(f"{o['champion']} ({o['my_win']}-{o['my_games'] - o['my_win']})"
@@ -104,9 +106,14 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     for r in ROLES:
         cells = ""
         for o in opts[r][:5]:
-            pips = "".join(f'<i class="{"w" if n < o["my_win"] else ""}"></i>' for n in range(min(o["my_games"], 10)))
+            shown = min(o["my_games"], 10)
+            lose = o["my_games"] - o["my_win"]
+            # past ten games show the win/loss split in the same proportion, and say so
+            wn = o["my_win"] if shown == o["my_games"] else round(shown * o["my_win"] / o["my_games"])
+            pips = "".join(f'<i class="{"w" if n < wn else ""}"></i>' for n in range(shown))
+            cap = f"{o['my_win']}-{lose}, {shown} shown" if shown < o["my_games"] else f"{o['my_win']}-{lose}"
             cells += (f'<div class="cell {o["window"]}"><strong>{e(o["champion"])}</strong>'
-                      f'<div class="pips" title="our wins filled, losses empty">{pips}</div>'
+                      f'<div class="pips" title="our wins filled, losses empty">{pips}</div><span class="tag">{cap}</span><br>'
                       f'<span class="tag">{o["window"]}: {_picked(o["opp_picks"])} in {o["opp_games"]}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
     bans, keep = _ban_split(s, plan)
@@ -114,19 +121,23 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
            else "No champion stands out enough to ban on evidence.")
     if keep:
         ask += f" {', '.join(keep)} is in our plan too: play it or ban it, not both."
+    adv = plan["advice"]
+    keep_line = f" Keep {named('hold', 3) or 'nothing'} {adv['keep']}." if adv["keep"] else ""
     macro = "".join(f"<li>{e(l[2:])}</li>" for l in _macro_lines(s))
+    warn = "".join(f"<li>{e(r)}: {e(plan['roles'][r]['warning'])}</li>" for r in ROLES if plan["roles"][r]["warning"])
+    warn = f'<h2>Pool warnings</h2><ul class="mute">{warn}</ul>' if warn else ""
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(me)} vs {e(opp)}: series brief</title><style>{CSS}</style><main>
 <h1>{e(me)} vs {e(opp)}</h1>
-<p class="lead">{e(ask)} Spend {e(named("early", 3) or "nothing")} early, because they contest those. Keep {e(named("hold", 3) or "nothing")} for games 3 to 5.</p>
+<p class="lead">{e(ask)} Spend {e(named("early", 3) or "nothing")} {e(adv["spend"])}, because they contest those.{e(keep_line)}</p>
 <p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the {e(_source(core))}. Few games mean little, so each line shows how many games it rests on.</p>
 <h2>What {e(opp)} keeps picking</h2>
 <p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: a wide line means we have seen too few games.</p>{strip}
 <h2>Objectives and early game</h2><ul class="mute">{macro}</ul>
 <h2>Our champions, by role</h2>
 <div class="key"><span><s class="early" style="background:#fff4ea"></s>early: they pick it often, use it first</span>
-<span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick it, keep it for games 3 to 5</span>
+<span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick it, keep it for later</span>
 <span><s style="border-style:dotted;border-color:#6c7680"></s>contested: likely taken, weaker for us</span></div>
 <p class="mute">Each square is one of our games on the champion, filled if we won. In hard Fearless, a champion played once is gone for the series.</p>{rows}
-<p class="mute">Calls come from the opponent's pick rate, not from a simulation of their replies.</p></main></html>
+{warn}<p class="mute">Calls come from the opponent's pick rate, not from a simulation of their replies.</p></main></html>
 """

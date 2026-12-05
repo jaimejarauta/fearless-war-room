@@ -41,6 +41,22 @@ def _norm_obj(action: str) -> str | None:
     return OBJ_PREFIX.get(action)
 
 
+POS_WINDOW_S = 600  # keep player positions for the first ten minutes only
+
+
+def _positions(ev: dict):
+    """(player_id, x, y) readings in an event. The feed logs a player's position when that player acts,
+    and every player's position in the full-state events, so readings are sparse, not a continuous track."""
+    st = (ev.get("actor") or {}).get("state") or {}
+    pos = (st.get("game") or {}).get("position")
+    if pos and ev["actor"].get("id"):
+        yield ev["actor"]["id"], pos["x"], pos["y"]
+    for team in st.get("teams") or []:
+        for pl in team.get("players") or []:
+            if pl.get("position") and pl.get("id"):
+                yield pl["id"], pl["position"]["x"], pl["position"]["y"]
+
+
 def read_csv(path: Path) -> list[dict]:
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -64,8 +80,11 @@ def scan_feed(path: Path, starts: dict[str, float] | None = None) -> dict[str, d
                 continue
             if gid is None:
                 continue
-            g = games.setdefault(gid, {"draft": [], "objectives": [], "kills": []})
+            g = games.setdefault(gid, {"draft": [], "objectives": [], "kills": [], "pos": {}})
             t = _ts(env["occurredAt"])
+            if gid in started and 0 <= t - started[gid] <= POS_WINDOW_S:
+                for pid, x, y in _positions(ev):
+                    g["pos"].setdefault(pid, {})[int(t - started[gid])] = (x, y)
             if typ in ("team-picked-character", "team-banned-character"):
                 champ = ev["target"]["id"]
                 name = (ev["target"].get("stateDelta") or ev["target"].get("state") or {}).get("name")
@@ -153,11 +172,16 @@ def build_records(data_dir: Path, event_filter: str | None = None, limit: int | 
                 "objectives": [{**o, "side": tid2side.get(o["team_id"])} for o in sc["objectives"]],
                 "first_kill_side": tid2side.get(sc["kills"][0]["team_id"]) if sc["kills"] else None,
                 "duration_s": max([o["t"] for o in sc["objectives"]] or [0]),
+                "_pos": sc["pos"],
             })
         if limit and n >= limit:
             break
     records.sort(key=lambda r: r["date"])
     assign_roles(records)
+    for r in records:  # keep only the junglers' readings, once roles are known
+        pos = r.pop("_pos")
+        jng = {side: next((p["player_id"] for p in r["players"][side] if p["role"] == "jng"), None) for side in ("blue", "red")}
+        r["jng_pos"] = {side: [[t, *xy] for t, xy in sorted(pos.get(jng[side], {}).items())] for side in jng}
     return records
 
 

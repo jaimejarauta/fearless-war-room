@@ -6,14 +6,12 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 
 ![Scout screen on synthetic demo data](docs/img/scout.png)
 
-Design direction: an analyst desk. Flat panels, hairline rules, one condensed face for headings and numbers, blue and red used only for the two sides.
-
 ## What it answers
 
-- **Scout:** what does this opponent repeat? Picks, bans and first picks, split by side and by patch, with a 95% interval on every rate and the sample size next to every finding. First dragon, Herald, grubs, tower and Baron rates. Player pools by role. How their drafting changes in Fearless games 1 to 5 (2-0 sweeps included).
+- **Scout:** what does this opponent repeat? Picks, bans and first picks, split by side and by patch, with a 95% interval on every rate and the sample size next to every finding. First dragon, Herald, grubs, tower and Baron rates. Where their jungler is at 1:30, 2:30 and 3:15, and whether he is already at the pit before their first big objective. Player pools by role. How their drafting changes in Fearless games 1 to 5 (2-0 sweeps included).
 - **Series plan:** which of our champions to spend early and which to hold for games 3 to 5. Inside each role, the champions the opponent picks most often are marked contested: if they take one first, it is gone for us. A champion in our plan is never also suggested as a ban. One they rarely touch is the reserve. Each role also reports how many champions we have 2+ games on, and warns when a best-of-5 would force off-pool picks.
 - **Draft board:** the 20-step draft, a live win probability with the champions and team strength driving it, and ban or pick suggestions on our turns. Ban suggestions use the opponent's habits and our own record against each champion, so they differ by team. Locking a game removes its picks for the rest of the series, and the pool pinch shows how much of each opposing player's top five is already gone.
-- **Series brief:** `warroom brief <ours> <theirs>` prints the same findings as one page of Markdown: what they repeat, objective timing, ban suggestions that fit our plan, and our champions by role as early, hold or contested. `--demo` briefs say they are synthetic.
+- **Series brief:** `warroom brief <ours> <theirs>` prints the same findings as one page of Markdown: what they repeat, objective timing and early jungle position, ban suggestions that fit our plan, and our champions by role as early, hold or contested. `--demo` briefs say they are synthetic.
 - **Model check:** the out-of-time backtest below.
 
 ![Series plan](docs/img/plan.png)
@@ -25,9 +23,10 @@ Design direction: an analyst desk. Flat panels, hairline rules, one condensed fa
 
 ```
 - Picks Rakan in 9/40 games (22%, 95% CI 12%-38%); wins 7/9. Ban candidate, unless we plan to play it ourselves.
-- Takes first Herald in 29/39 games (74%), median at 16.1 min. Plan lane priority and vision for it a minute before 15:00.
+- Their jungler is most often on: own top side at 1:30 (10 of 21), own bot side at 2:30 (4 of 10), own top side at 3:15 (12 of 37). Counts are games with a position reading near that time.
+- Their first big objective is usually dragon (19 of 39 games, median 8:40). Thirty seconds before it their jungler is already at the pit in 18 of 28 games with a reading.
 
-| Role | Early (they contest it) | Hold for games 3 to 5 | Contested, expect it gone |
+| Role | Early (they contest it) | Hold (for the last three games) | Contested, expect it gone |
 | top  | Gnar (3-1)              | Camille (2-1), K'Sante (3-1), Ambessa (2-2) | Rumble (3-4) |
 ```
 
@@ -62,7 +61,7 @@ warroom brief "Cloud9" "Team Liquid" > brief.md   # one-page series brief to pas
 6. **Series plan** (`recommend.plan_series`): for each role, our best champions by comfort plus model strength, tagged early or hold from the opponent's pick rate.
 7. **App** (`warroom/app.py`, `web/index.html`): stdlib HTTP server and one dependency-free HTML page. No network calls, no LLM at runtime, no paid API.
 
-### Backtest (train on the first 70% of 1,697 games, test on the next 510, from 2025-09-13)
+### Backtest (train on the first 70% of games, test on the next 30%, from 2025-09-13)
 
 | Model | Log loss | Brier | Accuracy |
 |---|---|---|---|
@@ -78,6 +77,7 @@ The draft model scores 0.0017 lower log loss per game than an equally tuned Elo 
 - Ban impact in percentage points is a heuristic score, not a calibrated probability.
 - Fearless detection is inferred from picks, not from event metadata. Two games with no repeat is weaker evidence than three.
 - Objective timings exist only where the feed carries them; some rates show no sample.
+- Jungle positions are logged when a player acts, so each reading is a sample near the time, not a path. Many games have none at a given minute, and every line says how many it rests on.
 - The series plan ranks our champions; it does not simulate the opponent's replies.
 
 ## Data licence
@@ -90,6 +90,6 @@ Open the folder in PyCharm: the shared run configurations in `.idea/runConfigura
 
 ## Layout
 
-`warroom/` package, `web/index.html` UI, `tests/` (41 tests), `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
+`warroom/` package, `web/index.html` UI, `tests/`, `docs/` (rules, data notes, idea, video script, Devpost text, AI workflow story).
 
 MIT licensed.

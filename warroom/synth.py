@@ -101,6 +101,18 @@ def generate(out: Path, n_series: int = 60, seed: int = 7) -> Path:
             ts += timedelta(minutes=2)
             lines.append(_env(seq, ts, sid, [_ev("game-started-gameClock", {"type": "game", "id": gid}, {"type": "gameClock", "id": "x"}, gid)]))
             seq += 1
+            # fixed readings so tests know the answer: blue starts in its top jungle, red in its bot jungle,
+            # and blue is at the dragon pit before the dragon and at the top pit before the Herald
+            for team, spots in ((blue, {90: (3500, 8500), 150: (3500, 8500), 195: (3500, 8500), 330: (9900, 4400), 450: (5000, 10400)}),
+                                (red, {t: (12000, 9000) for t in (90, 150, 195, 330, 450)})):
+                for i in range(5):
+                    pid = f"{team[0]}{i}"
+                    for sec, (x, y) in spots.items():
+                        actor = {"type": "player", "id": pid, "state": {"teamId": team[0], "game": {
+                            "id": pid, "name": PLAYERS[team[0]][i], "position": {"x": x, "y": y}}}}
+                        lines.append(_env(seq, ts + timedelta(seconds=sec), sid,
+                                          [_ev("player-used-ability", actor, {"type": "ability", "id": "a"}, gid)]))
+                        seq += 1
             # blue/red strength -> winner
             def power(team, ps):
                 return skill[team[0]] + sum(strength[c] for c in ps) / 5
