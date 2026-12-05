@@ -215,3 +215,10 @@ def test_html_brief_shows_pool_warnings_and_capped_records(core):
     fresh = Core(core.records, source="test")  # not the shared fixture: we replace its plan
     fresh.series_plan = lambda _q: {**plan, "roles": {**plan["roles"], "top": {**plan["roles"]["top"], "options": [big]}}}
     assert "6-6, 10 shown" in brief_html(fresh, me, opp)
+
+
+def test_last_game_labels_say_play_now(core):
+    me, opp = [t["id"] for t in core.meta()["teams"]][:2]
+    last = core.series_plan({"my_team": me, "opp_team": opp, "played": 4})["advice"]["label"]
+    assert last["early"] == last["hold"] == "play now"
+    assert core.series_plan({"my_team": me, "opp_team": opp})["advice"]["label"]["hold"] == "hold"

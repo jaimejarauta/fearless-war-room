@@ -83,10 +83,11 @@ def window_advice(left: int) -> dict:
         spend, keep = "in this game", "for the last game"
     else:
         return {"spend": "now", "keep": None,
+                "label": {"early": "play now", "hold": "play now", "contested": "contested"},
                 "early": "Last game: the opponent contests it, so play it only if it is your best pick.",
                 "hold": "Last game: there is nothing left to save it for, so play it if it is your best pick.",
                 "contested": "Last game: the opponent contests it and our edge is below the role median."}
-    return {"spend": spend, "keep": keep,
+    return {"spend": spend, "keep": keep, "label": {"early": "early", "hold": "hold", "contested": "contested"},
             "early": f"Opponent contests it more than most of our options in this role: spend it {spend}.",
             "hold": f"Rarely taken by the opponent: should still be open, so keep it {keep}.",
             "contested": "Opponent contests it but our edge on it is below the role median: do not plan around keeping it."}
@@ -206,18 +207,22 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
                 f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", "contest" if r["p"] >= 0.62 else "weak spot")
     j = jungle(records, opp_team, last_n=last_n, side=side)
     clock = lambda t: f"{t // 60}:{t % 60:02d}"
-    seen = [(x["t"], x["readings"], x["zones"][0]) for x in j["times"] if x["readings"] >= 5]
+    seen = []
+    for x in j["times"]:
+        if x["readings"] >= 5:
+            top = [z for z in x["zones"] if z["count"] == x["zones"][0]["count"]]  # a tie names every tied zone
+            seen.append((x["t"], x["readings"], x["games"], " or ".join(z["zone"] for z in top), top[0]["count"], len(top) > 1))
     if seen:
-        parts = ", ".join(f"{z['zone']} at {clock(t)} ({z['count']} of {k})" for t, k, z in seen)
+        parts = ", ".join(f"{z} at {clock(t)} ({c} of {k}{' each' if tie else ''}, from {g} games)" for t, k, g, z, c, tie in seen)
         add("macro", f"Their jungler is most often on: {parts}. Counts are games with a position reading near that time; "
             "positions are logged when a player acts, so each reading is a sample, not a full path.",
-            max(k for _, k, _ in seen), "Early jungler: " + ", ".join(f"{clock(t)} {z['zone']}" for t, _, z in seen), "jungle")
-    fo = j["first_objective"]
-    if fo["obj"] and fo["readings"] >= 5:
-        add("macro", f"Their first big objective is usually {fo['obj']} ({fo['count']} of {fo['games']} games, median "
-            f"{clock(int(fo['median_time_s']))}). Thirty seconds before it their jungler is already at the pit in "
-            f"{fo['at_pit']} of {fo['readings']} games with a reading.", fo["readings"],
-            f"Before first {fo['obj']}: jungler at the pit {fo['at_pit']}/{fo['readings']}", "jungle")
+            max(x[1] for x in seen), "Early jungler: " + ", ".join(f"{clock(t)} {z}" for t, _, _, z, _, _ in seen), "jungle")
+    for obj, label in (("dragon", "dragon"), ("grub", "Void Grubs"), ("herald", "Herald")):
+        fo = j["first_objective"][obj]
+        if fo["readings"] >= 5:
+            add("macro", f"In {fo['games']} games their first big objective was the {label} (median {clock(round(fo['median_time_s']))}). "
+                f"In those games their jungler is near the pit thirty seconds earlier in {fo['near_pit']} of {fo['readings']} games with a reading.",
+                fo["readings"], f"Before first {label}: jungler near the pit {fo['near_pit']}/{fo['readings']}", "jungle")
     g = {row["game"]: row for row in f["by_game"]}
     if 1 in g and 3 in g and g[3]["games"] >= 5:
         add("fearless", f"In Fearless game 3 they win {g[3]['win']['k']}/{g[3]['win']['n']} "

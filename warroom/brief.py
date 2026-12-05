@@ -114,7 +114,7 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
             cap = f"{o['my_win']}-{lose}, {shown} shown" if shown < o["my_games"] else f"{o['my_win']}-{lose}"
             cells += (f'<div class="cell {o["window"]}"><strong>{e(o["champion"])}</strong>'
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div><span class="tag">{cap}</span><br>'
-                      f'<span class="tag">{o["window"]}: {_picked(o["opp_picks"])} in {o["opp_games"]}</span></div>')
+                      f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"])} in {o["opp_games"]}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
     bans, keep = _ban_split(s, plan)
     ask = (f"If it fits our plan, consider banning {', '.join(bans[:3])}." if bans
@@ -126,6 +126,9 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     macro = "".join(f"<li>{e(l[2:])}</li>" for l in _macro_lines(s))
     warn = "".join(f"<li>{e(r)}: {e(plan['roles'][r]['warning'])}</li>" for r in ROLES if plan["roles"][r]["warning"])
     warn = f'<h2>Pool warnings</h2><ul class="mute">{warn}</ul>' if warn else ""
+    key = ('<span><s class="early" style="background:#fff4ea"></s>play now: last game, nothing to save for</span>' if not adv["keep"] else
+           '<span><s class="early" style="background:#fff4ea"></s>early: they pick it often, use it first</span>\n'
+           '<span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick it, keep it for later</span>')
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(me)} vs {e(opp)}: series brief</title><style>{CSS}</style><main>
 <h1>{e(me)} vs {e(opp)}</h1>
@@ -135,9 +138,8 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
 <p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: a wide line means we have seen too few games.</p>{strip}
 <h2>Objectives and early game</h2><ul class="mute">{macro}</ul>
 <h2>Our champions, by role</h2>
-<div class="key"><span><s class="early" style="background:#fff4ea"></s>early: they pick it often, use it first</span>
-<span><s class="hold" style="border-style:dashed"></s>hold: they rarely pick it, keep it for later</span>
+<div class="key">{key}
 <span><s style="border-style:dotted;border-color:#6c7680"></s>contested: likely taken, weaker for us</span></div>
-<p class="mute">Each square is one of our games on the champion, filled if we won. In hard Fearless, a champion played once is gone for the series.</p>{rows}
+<p class="mute">Each square is one of our games on the champion, filled if we won; past ten games the ten squares keep the same win share (the label gives the real record). In hard Fearless, a champion played once is gone for the series.</p>{rows}
 {warn}<p class="mute">Calls come from the opponent's pick rate, not from a simulation of their replies.</p></main></html>
 """

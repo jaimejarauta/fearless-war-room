@@ -245,21 +245,19 @@ def jungle(records, team_id, last_n=None, side=None) -> dict:
                 zones[zone(s, *xy)] += 1
         times.append({"t": t, "readings": sum(zones.values()), "games": len(games),
                       "zones": [{"zone": z, "count": c} for z, c in zones.most_common(3)]})
-    firsts, at_pit, seen, when = Counter(), 0, 0, []
-    for r, s in games:
-        mine = sorted((o for o in r["objectives"] if o["side"] == s and o["obj"] in PITS), key=lambda o: o["t"])
+    first = {o: {"games": 0, "whens": [], "readings": 0, "near_pit": 0} for o in PITS}
+    for r, sd in games:  # the first big objective of each game, grouped by which one it was
+        mine = sorted((o for o in r["objectives"] if o["side"] == sd and o["obj"] in PITS), key=lambda o: o["t"])
         if not mine:
             continue
-        first = mine[0]
-        firsts[first["obj"]] += 1
-        when.append(first["t"])
-        xy = _reading(r.get("jng_pos", {}).get(s, []), first["t"] - 30, 20)
+        f = first[mine[0]["obj"]]
+        f["games"] += 1
+        f["whens"].append(mine[0]["t"])
+        xy = _reading(r.get("jng_pos", {}).get(sd, []), mine[0]["t"] - 30, 20)
         if xy:
-            seen += 1
-            px, py = PITS[first["obj"]]
-            at_pit += (xy[0] - px) ** 2 + (xy[1] - py) ** 2 <= PIT_RADIUS ** 2
-    top = firsts.most_common(1)
-    return {"times": times,
-            "first_objective": {"games": sum(firsts.values()), "obj": top[0][0] if top else None,
-                                "count": top[0][1] if top else 0, "median_time_s": median(when) if when else None,
-                                "readings": seen, "at_pit": at_pit}}
+            px, py = PITS[mine[0]["obj"]]
+            f["readings"] += 1
+            f["near_pit"] += (xy[0] - px) ** 2 + (xy[1] - py) ** 2 <= PIT_RADIUS ** 2
+    for f in first.values():
+        f["median_time_s"] = median(f.pop("whens")) if f["whens"] else None
+    return {"times": times, "first_objective": first}

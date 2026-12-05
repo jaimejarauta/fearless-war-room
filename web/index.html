@@ -202,7 +202,7 @@ async function plan(){
   const all=Object.values(r.roles).flatMap(v=>v.options),lo=Math.min(0,...all.map(o=>o.score)),hi=Math.max(0.01,...all.map(o=>o.score));
   const WHY=r.advice,left=r.games_left;
   const row=(o,opp)=>{const rec=`${o.my_win}-${o.my_games-o.my_win}`;
-    return `<tr class="row" title="${esc(WHY[o.window])}"><td><b>${esc(o.champion)}</b></td><td><span class="call ${o.window}">${o.window}</span></td>
+    return `<tr class="row" title="${esc(WHY[o.window])}"><td><b>${esc(o.champion)}</b></td><td><span class="call ${o.window}">${r.advice.label[o.window]}</span></td>
      <td><div class="sc"><div class="bar"><i style="width:${(o.score-lo)/(hi-lo)*100}%"></i></div><em>${o.score.toFixed(2)}</em></div></td>
      <td class="n">${pct(o.opp_contest)} <small>${o.opp_picks}/${o.opp_games}</small></td><td class="n">${rec}</td><td class="n">${o.role_games}</td></tr>
      <tr class="det" hidden><td colspan="6">${esc(WHY[o.window])} ${esc(opp)} picked it in ${o.opp_picks} of ${o.opp_games} recent games. We have ${o.role_games} ${o.role_games==1?'game':'games'} on it in this role and are ${rec} with it overall.${o.also.length?` It also appears in our ${o.also.join(' and ')} pool, so it is listed here only, where we play it most.`:''}</td></tr>`};
@@ -211,7 +211,7 @@ async function plan(){
    <table class="pt"><colgroup><col style="width:150px"><col style="width:90px"><col><col style="width:110px"><col style="width:70px"><col style="width:70px"></colgroup>
    <tr><th>Champion</th><th>Call</th><th>Score</th><th class="n">Opp pick rate</th><th class="n">Our W-L</th><th class="n">Role games</th></tr>`+
    Object.entries(r.roles).map(([role,v])=>`<tr class="role"><th colspan="6">${role.toUpperCase()}${v.warning?`<span>${esc(v.warning)}</span>`:''}</th></tr>`+(v.options.map(o=>row(o,oppName)).join('')||'<tr><td colspan="6" class="note">no history</td></tr>')).join('')+`</table>
-   <p class="note legend"><span class="call early">early</span> spend ${esc(WHY.spend)} &nbsp; <span class="call hold">hold</span> ${esc(WHY.keep?'keep '+WHY.keep:'nothing to save for')} &nbsp; <span class="call contested">contested</span> likely taken, weaker for us. Calls rank each champion against the other options in its role by opponent pick rate. In hard Fearless a champion either side plays is gone for the series. Score is the model's champion effect plus our results on it; it does not simulate the opponent's replies.</p>`;
+   <p class="note legend">${WHY.keep?`<span class="call early">early</span> spend ${esc(WHY.spend)} &nbsp; <span class="call hold">hold</span> keep ${esc(WHY.keep)}`:'<span class="call early">play now</span> last game, nothing to save for'} &nbsp; <span class="call contested">contested</span> likely taken, weaker for us. Calls rank each champion against the other options in its role by opponent pick rate. In hard Fearless a champion either side plays is gone for the series. Score is the model's champion effect plus our results on it; it does not simulate the opponent's replies.</p>`;
   document.querySelectorAll('#p_out tr.row').forEach(t=>t.onclick=()=>{const d=t.nextElementSibling;d.hidden=!d.hidden});
 }
 const FLIP={blue:'red',red:'blue'};const slots=()=>META.draft_order.map(s=>$('#d_first').value=='blue'?s:{...s,side:FLIP[s.side]});

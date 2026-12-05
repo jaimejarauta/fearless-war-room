@@ -93,8 +93,33 @@ def test_jungle_readings_and_first_objective(records):
         j = S.jungle(records, tid, side=side)
         assert all(x["readings"] > 0 and x["zones"][0]["zone"] == want for x in j["times"])
     jb = S.jungle(records, tid, side="blue")["first_objective"]
-    assert jb["obj"] in ("dragon", "herald") and jb["readings"] > 0 and jb["at_pit"] == jb["readings"]
-    assert S.jungle(records, tid, side="red")["first_objective"]["at_pit"] == 0
+    used = [v for v in jb.values() if v["readings"]]
+    assert used and all(v["near_pit"] == v["readings"] for v in used)
+    assert all(v["near_pit"] == 0 for v in S.jungle(records, tid, side="red")["first_objective"].values() if v["readings"])
+
+
+def test_first_objective_is_per_objective(records):
+    """Dragon, grubs and Herald are reported apart, each with its own median (the pooled figure mixed them)."""
+    tid = sorted(S.team_ids(records))[0]
+    fo = S.jungle(records, tid)["first_objective"]
+    assert set(fo) == {"dragon", "grub", "herald"}
+    firsts = {o: [] for o in fo}
+    for r, sd in S.team_games(records, tid):
+        mine = sorted((o["t"], o["obj"]) for o in r["objectives"] if o["side"] == sd and o["obj"] in fo)
+        if mine:
+            firsts[mine[0][1]].append(mine[0][0])
+    for obj, v in fo.items():
+        assert v["games"] == len(firsts[obj]) and v["median_time_s"] == (S.median(firsts[obj]) if firsts[obj] else None)
+
+
+def test_tied_zones_show_both(records, monkeypatch):
+    tid = sorted(S.team_ids(records))[0]
+    fake = lambda *a, **k: {"first_objective": {o: {"readings": 0} for o in ("dragon", "grub", "herald")},
+                            "times": [{"t": 90, "readings": 18, "games": 30,
+                                       "zones": [{"zone": "own top side", "count": 9}, {"zone": "own bot side", "count": 9}]}]}
+    monkeypatch.setattr(R, "jungle", fake)
+    t = [i["text"] for i in R.insights(records, tid) if i["tag"] == "jungle"][0]
+    assert "own top side or own bot side at 1:30 (9 of 18 each" in t
 
 
 def test_jungle_insight_states_sample_size(records):
@@ -115,4 +140,4 @@ def test_jungle_on_cached_real_data():
     tid = S.find_team(recs, "Team Liquid")
     j = S.jungle(recs, tid, last_n=40)
     assert all(0 < x["readings"] <= x["games"] for x in j["times"][1:])
-    assert j["first_objective"]["readings"] <= j["first_objective"]["games"]
+    assert all(v["readings"] <= v["games"] for v in j["first_objective"].values())

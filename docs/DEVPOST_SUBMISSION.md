@@ -7,7 +7,7 @@
 ## Text description (features and functionality)
 Fearless War Room turns the official GRID League of Legends feeds (LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
 
-- **Scout:** insights that each cite their sample size and a 95% interval, pick and ban tables, tendencies split by side and by patch, first-objective rates with median times, early jungle position at 1:30, 2:30 and 3:15 and whether the jungler is at the pit before their first big objective, role-aware player pools, and a Fearless profile by game number (2-0 sweeps included).
+- **Scout:** insights that each cite their sample size (rates carry a 95% interval; jungle and objective findings show counts only), pick and ban tables, tendencies split by side and by patch, first-objective rates with median times, early jungle position at 1:30, 2:30 and 3:15 and whether the jungler is at the pit before their first big objective, role-aware player pools, and a Fearless profile by game number (2-0 sweeps included).
 - **Series plan:** for a best-of-5, which champions to spend early because the opponent contests them, and which to hold for games 3 to 5. Flags roles where our pool is too shallow for five games.
 - **Draft board:** the 20-step draft, a live win probability with its drivers, ban and pick suggestions that use our own record against each champion, and a Fearless tracker that locks picks across games.
 - **Series brief:** `warroom brief --html` writes a one-page, offline sheet for the players: the opponent's repeated picks with intervals, and our champions by role as early, hold or contested.
