@@ -1,6 +1,6 @@
 # Devpost submission text (paste into the form)
 
-[OWNER: NOT READY TO SUBMIT until three things exist: (1) real JetBrains usage described below, (2) [done: public repo created], (3) a public demo video URL. Only you can do these; see OWNER_STEPS.md. Delete this note when done.]
+[OWNER: NOT READY TO SUBMIT until three things exist: (1) [done], (2) [done], (3) a public demo video URL. Only you can do these; see OWNER_STEPS.md. Delete this note when done.]
 
 **Category:** Category 2 (LoL): Macro Scouting and Draft Management System
 **Project name:** Fearless War Room
@@ -21,10 +21,8 @@ It answers the two coaching questions in the brief: "what pick/ban tendencies re
 The tool reads the match feeds once, rebuilds each draft in order, and finds Fearless series from the data. Pick and ban rates come with an interval and every other rate shows how many games it rests on, so small samples are not oversold. Win chances come from team strength plus the draft. Pick suggestions use our own results on a champion. Ban suggestions also use how we fare against that champion. Nothing calls an AI model or the network at runtime. The formulas are in the README.
 
 ## JetBrains tools used and what each did
-[OWNER: required. Judges score JetBrains usage; write only what you really did.]
-- **PyCharm**: [OWNER: describe what you actually did, e.g. opened the project, ran the shared run configurations in `.idea/runConfigurations` (Tests, Serve War Room), used the pytest runner and debugger on the ingest and model code. Delete anything you did not do.]
-- **Junie**: guidelines in `.junie/guidelines.md`; used for [OWNER: fill in, e.g. refactors, test generation].
-- **JetBrains Air**: [OWNER: fill in or delete].
+- **PyCharm**: we developed and ran the project in PyCharm. The repo ships two shared run configurations, so anyone who opens it gets the same setup: **Tests** runs the full pytest suite and **Serve War Room** starts the local draft board. We used the pytest runner to check each change and the debugger to step through the ingest of the match feeds.
+- **Junie**: `.junie/guidelines.md` gives Junie the project rules: never commit the GRID data, run tests on synthetic data only, no network calls at runtime, and every number shown to a coach carries its sample size. We used Junie with these rules on parts of the code and tests.
 Other AI coding assistants (including Codex and Gemini) are described in `docs/AI_WORKFLOW_STORY.md`.
 
 ## Links

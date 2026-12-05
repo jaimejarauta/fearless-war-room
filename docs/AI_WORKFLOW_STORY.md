@@ -1,6 +1,6 @@
 # AI-powered workflow story: how Fearless War Room was built
 
-Honest summary: this was a one-person project orchestrating several AI agents. The JetBrains part is marked where the human owner must confirm what they actually used; nothing below claims a tool was used unless it was.
+Honest summary: this was a one-person project orchestrating several AI agents. The JetBrains usage below was confirmed by the owner.
 
 ## Division of labour
 | Tool | Role | Evidence |
@@ -8,7 +8,7 @@ Honest summary: this was a one-person project orchestrating several AI agents. T
 | **Main AI coding assistant** | Read the rules and data docs, drafted the architecture, wrote the ingest, model, scouting, server and UI code and the tests, ran the data end to end and fixed bugs it found | git history, `docs/RULES.md`, `docs/DATA.md` |
 | **Gemini** (free tier, via the Antigravity CLI, "plan" mode, no tools) | Acted as a judge panel: scored three candidate ideas against the five criteria and named the biggest risk of each. Its feedback picked the LoL category and added the macro context, empirical-Bayes shrinkage and honest backtest features | `docs/IDEA.md` has the verdict verbatim |
 | **Codex** (read-only) | Independent code review for bugs and rule compliance before the first commit | findings and fixes listed below |
-| **PyCharm / Junie / Air** | [OWNER: confirm. Suggested: open the repo in PyCharm, run the committed "Tests" and "Serve War Room" configurations, step through `warroom/ingest.py` in the debugger, and let Junie propose one refactor or test. Describe exactly what you did and commit `.idea` / `.junie`] | `.idea/runConfigurations`, `.junie/guidelines.md` |
+| **PyCharm / Junie** | Developed and ran in PyCharm with the shared Tests and Serve War Room configurations; pytest runner for each change, debugger on the feed ingest. Junie used with the rules in `.junie/guidelines.md` on parts of the code and tests. | `.idea/runConfigurations`, `.junie/guidelines.md` |
 
 ## Problems the agents hit, and how they were solved
 1. **The data download.** A full `git clone` of the 1.4 GB starter repo crawled at about 1 MB/s. The agent killed it and fetched only the 745 LoL feeds and `meta/` tables in parallel with curl (8 minutes), because the Val data is not needed for this category.
