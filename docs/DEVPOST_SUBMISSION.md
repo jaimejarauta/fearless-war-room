@@ -18,7 +18,7 @@ Fearless War Room turns the official GRID League of Legends feeds (LCK, LEC, LTA
 It answers the two coaching questions in the brief: "what pick/ban tendencies repeat for this opponent?" and "how does their draft shift in Fearless games 3 to 5?".
 
 ## Methodology write-up
-Streaming ingest of GRID feeds (draft order from pick/ban events, objective times from the clock, results/rosters from `meta/`), Fearless series detected from data, Wilson intervals on the pick and ban rates and empirical-Bayes shrinkage for small samples, ban rates over games with complete ban records only, role re-assignment per game from champion usage, chronological Elo (no leakage) plus side plus signed champion vector in an L2 logistic regression with regularisation (also for the baseline) tuned on the most recent training slice, and ban/pick scores = opponent pick probability x (model strength + comfort). No LLM or network call at runtime. Full details in the README.
+The tool reads the match feeds once, rebuilds each draft in order, and finds Fearless series from the data. Every rate comes with an interval, so small samples are not oversold. Win chances come from team strength plus the draft. Pick suggestions use our own results on a champion. Ban suggestions also use how we fare against that champion. Nothing calls an AI model or the network at runtime. The formulas are in the README.
 
 ## JetBrains tools used and what each did
 [OWNER: required. Judges score JetBrains usage; write only what you really did.]

@@ -135,8 +135,7 @@ class Core:
                     plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked)})
                     recs = R.recommend_bans(self.records, self.model, my_team, opp_team, used | plan_champions(plan))
                 elif action == "pick" and side == my_side:
-                    rl = R.champion_roles(self.records)
-                    filled = {rl.get(c) for c in picks[my_side]}
+                    filled = set(R.assign_picked(picks[my_side], R.role_counts(self.records)).values())
                     recs = R.recommend_picks(self.records, self.model, my_team, used,
                                              open_roles={r for r in S.ROLES if r not in filled})
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked),

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from itertools import permutations
 from math import log
 
 from .model import DraftModel
@@ -14,13 +15,25 @@ def _logit(p: float) -> float:
     return log(p / (1 - p))
 
 
-def champion_roles(records: list[dict]) -> dict[str, str]:
+def role_counts(records: list[dict]) -> dict[str, Counter]:
     c: dict[str, Counter] = {}
     for r in records:
         for s in ("blue", "red"):
             for pl in r["players"][s]:
                 c.setdefault(pl["champion"], Counter())[pl["role"]] += 1
-    return {k: v.most_common(1)[0][0] for k, v in c.items()}
+    return c
+
+
+def champion_roles(records: list[dict]) -> dict[str, str]:
+    return {k: v.most_common(1)[0][0] for k, v in role_counts(records).items()}
+
+
+def assign_picked(champs: list[str], counts: dict[str, Counter]) -> dict[str, str]:
+    """Give each picked champion its own role, maximising the summed role frequencies (a flex pick
+    goes where the team still needs it). Brute force over role permutations: at most 5 picks."""
+    best = max(permutations(ROLES, len(champs)),
+               key=lambda p: sum(counts.get(c, Counter())[r] for c, r in zip(champs, p)), default=())
+    return dict(zip(champs, best))
 
 
 def _usage(records, team_id, last_n=None, since=None):
@@ -187,6 +200,7 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
     n = d["games"]
     out = []
 
+    clock = lambda t: f"{t // 60}:{t % 60:02d}"
     def add(kind, text, n_, head, tag):
         out.append({"kind": kind, "text": text, "n": n_, "head": head, "tag": tag})
 
@@ -211,11 +225,10 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
         if r["n"] >= 8 and (r["p"] >= 0.62 or r["p"] <= 0.38):
             t = f", median at {m[key]['median_time_s']/60:.1f} min" if m[key]["median_time_s"] else ""
             add("macro", f"Takes {label} in {r['k']}/{r['n']} games ({r['p']:.0%}){t}. "
-                + (f"Plan lane priority and vision for it a minute before {m[key]['median_time_s']/60 - 1:.0f}:00." if r["p"] >= 0.62 and m[key]["median_time_s"]
+                + (f"Plan lane priority and vision for it by {clock(round(m[key]['median_time_s']) - 60)}." if r["p"] >= 0.62 and m[key]["median_time_s"]
                    else "Contest early." if r["p"] >= 0.62 else "Early priority is not their strength: a chance to take it first."), r["n"],
                 f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", "contest" if r["p"] >= 0.62 else "weak spot")
     j = jungle(records, opp_team, last_n=last_n, side=side)
-    clock = lambda t: f"{t // 60}:{t % 60:02d}"
     seen = []
     for x in j["times"]:
         if x["readings"] >= 5:

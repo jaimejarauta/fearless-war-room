@@ -249,7 +249,18 @@ def test_pick_advice_only_for_open_roles(core):
     steps, roles = _draft_until_my_last_pick(core)
     out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
     assert out["next"]["action"] == "pick"
+    assert out["recommendations"], "must suggest at least one pick"
     assert {roles[x["champion"]] for x in out["recommendations"]} <= {"mid"}
+
+
+def test_flex_pick_fills_the_role_the_team_needs():
+    """Jan 24 shape: Aurora is usually mid but was picked top next to Taliyah mid; only support is open."""
+    from collections import Counter
+    from warroom.recommend import assign_picked
+    counts = {"Aurora": Counter(mid=9, top=4), "Taliyah": Counter(mid=8, jng=1), "Ornn": Counter(top=7)}
+    got = assign_picked(["Aurora", "Taliyah"], counts)
+    assert got == {"Aurora": "top", "Taliyah": "mid"}
+    assert assign_picked(["Aurora", "Ornn"], counts) == {"Aurora": "mid", "Ornn": "top"}
 
 
 def test_ban_advice_skips_champions_in_our_plan(core):
