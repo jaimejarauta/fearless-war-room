@@ -45,7 +45,7 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     s, plan = _scout(core, my_team, opp_team, last_n)
     me, opp = core.model.names.get(plan["my_team"], my_team), s["team"]["name"]
     out = [f"# {me} vs {opp}: series brief", "",
-           f"Last {s['macro']['games']} games of {opp}. Every line carries its sample size; "
+           f"Last {s['macro']['games']} games of {opp}. Most lines say how many games they rest on; "
            f"few games mean little.", "", "## What they repeat"]
     # objective and jungle findings have their own section below
     out += [f"- {i['text']}" for i in s["insights"] if i["kind"] != "macro"] or ["- Not enough games for a stable tendency."]
@@ -149,9 +149,9 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
 <title>{e(me)} vs {e(opp)}: series brief</title><style>{CSS}</style><main>
 <h1>{e(me)} vs {e(opp)}</h1>
 <p class="lead">{e(ask)} {e(spend)}{e(keep_line)}</p>
-<p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the {e(_source(core))}. Few games mean little, so each line shows how many games it rests on.</p>
+<p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the {e(_source(core))}. Few games mean little, so most lines show how many games they rest on.</p>
 <h2>What {e(opp)} keeps picking</h2>
-<p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: a wide line means we have seen too few games.</p>{strip}
+<p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: a wide line means we have seen too few games. Bar lengths are scaled to the widest interval on this page, so compare bars within the page only.</p>{strip}
 <h2>Objectives and early game</h2><ul class="mute">{macro}</ul>
 <h2>Our champions, by role</h2>
 <div class="key">{key}

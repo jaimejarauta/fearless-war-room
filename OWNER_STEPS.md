@@ -1,6 +1,6 @@
 # OWNER_STEPS: what only you can do (deadline 2027-01-12 11:00 PST = 20:00 in Spain)
 
-Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo and no remote. Tests: 96 passing. Do these in order. Nothing below has been done for you.
+Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo; `origin` points at github.com/jaimejarauta/fearless-war-room (check it is public, step 5). Tests: 101 passing. Do these in order. Nothing below has been done for you.
 
 ## 1. Join the hackathon on Devpost
 1. Open https://cloud9.devpost.com/ and click **Join hackathon**. Log in or click **Sign up** to create a free Devpost account, then accept the hackathon terms yourself.
@@ -34,7 +34,7 @@ source .venv/bin/activate && warroom build --data ~/stl-data-grid && warroom ser
 ```
 
 ## 5. Publish the repo
-Run (public, MIT licence is already in the repo; check the About box shows "MIT license" afterwards):
+If the repo is not yet public on GitHub, push and make it public (MIT licence is already in the repo; check the About box shows "MIT license" afterwards). First check no data is tracked, then push to the existing `origin`; only run `gh repo create` if the GitHub repo does not exist:
 ```bash
 cd /Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains
 git ls-files | grep -Ei '\.(zst|jsonl|parquet|sqlite|duckdb|csv)$' ; echo "(must print nothing above)"
@@ -43,8 +43,8 @@ gh repo create fearless-war-room --public --source /Users/jaimejarauta/Desktop/O
 Use a repo name you like in place of `fearless-war-room`. If `gh` is not logged in, run `gh auth login` first.
 
 ## 6. Record the demo video (under 3:00)
-1. Follow `docs/VIDEO_SCRIPT.md` (target 2:45). Use QuickTime Player: **File > New Screen Recording**, record the browser at http://127.0.0.1:8780 plus a PyCharm segment.
-2. Do not show raw GRID files on screen and do not use copyrighted music.
+1. The demo video is built from the repo: follow the rebuild steps in `docs/VIDEO_SCRIPT.md` (about 1:30). Before uploading, settle two things against https://cloud9.devpost.com/rules: the cut has a CC BY music bed (credit it in the YouTube description, or drop it) and it shows sponsor suffixes in team names (Kia, Alienware); the lowest-risk cut drops the music and masks those suffixes.
+2. Do not show raw GRID files on screen.
 3. Go to https://studio.youtube.com , click **Create > Upload videos**, pick the file, set visibility to **Public**, and copy the link.
 
 ## 7. Submit on Devpost

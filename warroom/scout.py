@@ -57,7 +57,7 @@ def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) ->
     picks, bans_by, bans_against = Counter(), Counter(), Counter()
     pick_w = Counter()
     phase1_ban_slots = Counter()
-    first_pick = Counter()
+    first_pick, n_open = Counter(), 0
     by_role = {r: defaultdict(lambda: [0, 0]) for r in ROLES}
     player_champs = {r: defaultdict(lambda: defaultdict(lambda: [0, 0])) for r in ROLES}
     for r, s in games:
@@ -73,9 +73,10 @@ def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) ->
                 bans_by[d["champion"]] += 1
             elif d["action"] == "ban" and d["side"] == opp:
                 bans_against[d["champion"]] += 1
-        ps = [d for d in r["draft"] if d["action"] == "pick" and d["side"] == s]
-        if ps:
-            first_pick[ps[0]["champion"]] += 1
+        opener = next((d for d in r["draft"] if d["action"] == "pick"), None)
+        if opener and opener["side"] == s:  # only the pick that opens the game's picks, made by this team
+            first_pick[opener["champion"]] += 1
+            n_open += 1
         for pl in r["players"][s]:
             cell = player_champs[pl["role"]][pl["player"]][pl["champion"]]
             cell[0] += 1
@@ -108,7 +109,7 @@ def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) ->
         "team_id": team_id, "games": n, "wins": wins, "win_rate": rate(wins, n),
         "patches": sorted({r["patch"] for r, _ in games}),
         "picks": top(picks, 15, pick_w), "bans_by": top(bans_by, denom=n_ban), "bans_against": top(bans_against, denom=n_ban), "ban_games": n_ban,
-        "first_pick": top(first_pick, 6), "pools": pools,
+        "first_pick": top(first_pick, 6, denom=n_open), "open_games": n_open, "pools": pools,
         "role_champs": {r: [{"champion": c, "n": v[0], "wins": v[1]} for c, v in
                             sorted(by_role[r].items(), key=lambda kv: -kv[1][0])[:6]] for r in ROLES},
     }
@@ -132,16 +133,18 @@ def tendencies(records, team_id, last_n=None, top_k=4) -> dict:
     def summary(games):
         n = len(games)
         wins = sum(1 for r, s in games if r["winner_side"] == s)
-        picks, bans, first = Counter(), Counter(), Counter()
+        picks, bans, first, opened = Counter(), Counter(), Counter(), 0
         for r, s in games:
             ps = [d["champion"] for d in r["draft"] if d["action"] == "pick" and d["side"] == s]
             picks.update(ps)
-            if ps:
-                first[ps[0]] += 1
+            opener = next((d for d in r["draft"] if d["action"] == "pick"), None)
+            if opener and opener["side"] == s:
+                first[opener["champion"]] += 1
+                opened += 1
             bans.update(d["champion"] for d in r["draft"] if d["action"] == "ban" and d["side"] == s)
         pick = lambda c: {"champion": c[0], "count": c[1]}
         return {"games": n, "wins": wins, "win": rate(wins, n), "top_picks": [pick(c) for c in picks.most_common(top_k)],
-                "top_bans": [pick(c) for c in bans.most_common(top_k)], "first_pick": [pick(c) for c in first.most_common(2)]}
+                "top_bans": [pick(c) for c in bans.most_common(top_k)], "first_pick": [pick(c) for c in first.most_common(2)], "opened": opened}
 
     games = team_games(records, team_id, last_n=last_n)
     by_patch: dict[str, list] = defaultdict(list)
@@ -157,6 +160,7 @@ def fearless_profile(records, team_id) -> dict:
     idx = series_index(records)
     rows = defaultdict(lambda: {"games": 0, "wins": 0, "new_champs": 0, "picks": 0, "pick_counter": Counter()})
     n_series = 0
+    g1_in_g3 = [0, 0]  # game-1 record of the series that reached game 3: the fair comparison for game 3
     for sid, gl in idx.items():
         if not detect_fearless(gl, min_games=2):  # 2-0 sweeps count too
             continue
@@ -164,6 +168,11 @@ def fearless_profile(records, team_id) -> dict:
             continue
         n_series += 1
         seen_team: set[str] = set()
+        mine = {g["game_in_series"]: g for g in gl if team_id in (g["blue"]["team_id"], g["red"]["team_id"])}
+        if 1 in mine and 3 in mine:
+            g1 = mine[1]
+            g1_in_g3[0] += g1["winner_side"] == ("blue" if g1["blue"]["team_id"] == team_id else "red")
+            g1_in_g3[1] += 1
         for g in gl:
             s = "blue" if g["blue"]["team_id"] == team_id else "red" if g["red"]["team_id"] == team_id else None
             if not s:
@@ -182,7 +191,8 @@ def fearless_profile(records, team_id) -> dict:
         out.append({"game": gnum, "games": r["games"], "win": rate(r["wins"], r["games"]),
                     "top_picks": [{"champion": c, "count": v} for c, v in r["pick_counter"].most_common(6)],
                     "distinct_picks": len(r["pick_counter"])})
-    return {"fearless_series": n_series, "by_game": out, "includes_sweeps": True}
+    return {"fearless_series": n_series, "by_game": out, "includes_sweeps": True,
+            "game1_of_game3_series": rate(*g1_in_g3)}
 
 
 def macro(records, team_id, patch=None, last_n=None, side=None) -> dict:

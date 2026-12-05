@@ -3,61 +3,61 @@
 Before a best-of-five, a League of Legends coach has to guess what the other team will pick and ban.
 
 2
-00:00:07,366 --> 00:00:13,292
-Today that means a spreadsheet. This is Fearless War Room, built for Cloud9 on official match data.
+00:00:07,366 --> 00:00:15,225
+Today that means a spreadsheet. This is Fearless War Room, built for the Cloud9 and JetBrains hackathon, on official match data.
 
 3
-00:00:13,692 --> 00:00:16,252
+00:00:15,625 --> 00:00:18,184
 Choose the opponent, and it shows what they repeat.
 
 4
-00:00:16,652 --> 00:00:22,668
+00:00:18,584 --> 00:00:24,600
 Every line says how many games it rests on. Here, they picked Rakan in 9 of their last 40 games.
 
 5
-00:00:23,966 --> 00:00:30,193
+00:00:25,900 --> 00:00:32,127
 In this format, a champion played in one game cannot be used again in the series. That is called Fearless.
 
 6
-00:00:30,593 --> 00:00:36,903
+00:00:32,527 --> 00:00:38,837
 So the plan says which of our champions to play early, and which to keep for the last games. Each line says why.
 
 7
-00:00:38,200 --> 00:00:41,348
+00:00:40,133 --> 00:00:43,281
 On the draft board, we click a ban or a pick, and set the role.
 
 8
-00:00:41,748 --> 00:00:44,950
-After every choice, the win chance and the advice update.
+00:00:43,681 --> 00:00:47,349
+Each pick moves the win chance, and every choice updates the advice.
 
 9
-00:00:45,350 --> 00:00:49,935
-When the game ends, we lock it, and those champions are gone for the rest of the series.
+00:00:47,749 --> 00:00:52,565
+When a draft is complete, we lock it, and those champions are gone for the rest of the series.
 
 10
-00:00:51,233 --> 00:00:57,086
-Everything fits on one page for the players: what the opponent repeats, and what we play early or hold.
+00:00:53,866 --> 00:00:59,196
+A printable brief gives the players what the opponent repeats, and what we play early or hold.
 
 11
-00:00:58,399 --> 00:01:04,907
+00:01:00,500 --> 00:01:07,007
 We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.
 
 12
-00:01:06,200 --> 00:01:08,718
+00:01:08,299 --> 00:01:10,818
 We developed and ran the project in PyCharm.
 
 13
-00:01:09,118 --> 00:01:14,429
+00:01:11,218 --> 00:01:16,529
 Two shared run configurations, Tests and Serve War Room, give everyone the same setup.
 
 14
-00:01:14,829 --> 00:01:18,345
+00:01:16,929 --> 00:01:20,445
 Junie follows the project rules in .junie/guidelines.md.
 
 15
-00:01:19,633 --> 00:01:25,137
+00:01:21,733 --> 00:01:27,237
 It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
 
 16
-00:01:25,537 --> 00:01:29,953
+00:01:27,637 --> 00:01:32,053
 Fearless War Room. The code is public. Thank you, Cloud9 and JetBrains.

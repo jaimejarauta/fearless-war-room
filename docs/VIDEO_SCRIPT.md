@@ -9,22 +9,22 @@ The narration lives in `docs/video/narration.py` (this table is generated from i
 | Scene | Voice-over |
 |---|---|
 | open | Before a best-of-five, a League of Legends coach has to guess what the other team will pick and ban. |
-| scout | Today that means a spreadsheet. This is Fearless War Room, built for Cloud9 on official match data. Choose the opponent, and it shows what they repeat. Every line says how many games it rests on. Here, they picked Rakan in 9 of their last 40 games. |
+| scout | Today that means a spreadsheet. This is Fearless War Room, built for the Cloud9 and JetBrains hackathon, on official match data. Choose the opponent, and it shows what they repeat. Every line says how many games it rests on. Here, they picked Rakan in 9 of their last 40 games. |
 | plan | In this format, a champion played in one game cannot be used again in the series. That is called Fearless. So the plan says which of our champions to play early, and which to keep for the last games. Each line says why. |
-| draft | On the draft board, we click a ban or a pick, and set the role. After every choice, the win chance and the advice update. When the game ends, we lock it, and those champions are gone for the rest of the series. |
-| brief | Everything fits on one page for the players: what the opponent repeats, and what we play early or hold. |
+| draft | On the draft board, we click a ban or a pick, and set the role. Each pick moves the win chance, and every choice updates the advice. When a draft is complete, we lock it, and those champions are gone for the rest of the series. |
+| brief | A printable brief gives the players what the opponent repeats, and what we play early or hold. |
 | model | We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so. |
 | jetbrains | We developed and ran the project in PyCharm. Two shared run configurations, Tests and Serve War Room, give everyone the same setup. Junie follows the project rules in dot junie slash guidelines. |
 | end | It runs on a laptop, offline, with no paid service. AI coding assistants helped build it. Fearless War Room. The code is public. Thank you, Cloud9 and JetBrains. |
 
-Screens (1:31): opens on the finished one-page brief from `warroom brief --html` (0:00 to 0:05, a real capture), then the app: Scout for Team Liquid Alienware, zoomed to the header, the "What to prepare for" list and the Rakan line (9 of 40); Series plan Cloud9 vs Liquid with the Fearless reasoning of the first row; a short Draft board run (bans and picks from the ranked list, theirs clicked in, one role set by hand, the rest filled, Lock game, game 2 with locked champions), zoomed to the slots, the win bar, the advice list and the Series line; the brief again (0:51); Model check, one large sentence from the real page (the log-loss table is scrolled out of view; 0:58); the JetBrains lines (1:06) over the brief, then a plain text card with the two run configuration names read from `.idea/runConfigurations` (about 4 s), then a card with one rule from `.junie/guidelines.md` (about 4 s); end card. No IDE window is shown or imitated. The three JetBrains sentences are the owner-approved text and keep their full length, so that part cannot be shorter than the voice.
+Screens (1:33): opens on the finished printable brief from `warroom brief --html` (0:00 to 0:05, a real capture), then the app: Scout for Team Liquid Alienware, zoomed to the header, the "What to prepare for" list and the Rakan line (9 of 40); Series plan Cloud9 vs Liquid with the Fearless reasoning of the first row; a short Draft board run (bans and picks from the ranked list, theirs clicked in, one role set by hand, the rest filled, Lock game, game 2 with locked champions), zoomed to the slots, the win bar, the advice list and the Series line; the brief again (0:51); Model check, one large sentence from the real page (the log-loss table is scrolled out of view; 0:58); the JetBrains lines (1:06) over the brief, then a plain text card with the two run configuration names read from `.idea/runConfigurations` (about 4 s), then a card with one rule from `.junie/guidelines.md` (about 4 s); end card. No IDE window is shown or imitated. The three JetBrains sentences are the owner-approved text and keep their full length, so that part cannot be shorter than the voice.
 
 Zoom targets are element boxes that `capture.py` measures in the real page (`build/shots/<scene>.json`); `build.py` PIECES holds the keyframes. The draft capture is retimed so Lock game lands on its sentence.
 
-Rebuild (from the repo root, with `warroom serve` running on :8780 against the real cache):
+Rebuild (macOS or Linux; needs `ffmpeg` on the PATH, `uv`, and Playwright's browser from `uv run --no-project --with playwright playwright install chromium`; from the repo root, with `warroom serve` running on :8780 against the real cache):
 ```
 cd docs/video
-/usr/bin/lockf -k /tmp/mac-model.lock uv run --no-project --python 3.12 --with kokoro --with soundfile --with "misaki[en]" python tts.py
+uv run --no-project --python 3.12 --with kokoro --with soundfile --with "misaki[en]" python tts.py
 uv run --no-project --with playwright python capture.py
 ../../.venv/bin/python -m warroom.cli brief --html Cloud9 "Team Liquid" > build/brief.html
 uv run --no-project --with playwright python cards.py

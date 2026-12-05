@@ -156,8 +156,13 @@ class Core:
                                             used | R.plan_champions(plan, [r for r in S.ROLES if r not in pick_roles.values()]),
                                             open_roles={r for r in S.ROLES if r not in their_roles.values()})
                 elif action == "pick" and side == my_side:
-                    recs = R.recommend_picks(self.records, self.model, my_team, used,
-                                             open_roles={r for r in S.ROLES if r not in pick_roles.values()})
+                    # the series plan holds some champions for later games: do not spend them now unless nothing else is left
+                    plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked),
+                                             "played": len(locked) // 10})
+                    held = {o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold"}
+                    open_r = {r for r in S.ROLES if r not in pick_roles.values()}
+                    recs = R.recommend_picks(self.records, self.model, my_team, used | held, open_roles=open_r) \
+                        or R.recommend_picks(self.records, self.model, my_team, used, open_roles=open_r)
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked), "pick_roles": pick_roles,
                 "first_selection": first, "note": note or ("Pick two different teams to get advice." if blue and blue == red else None),
                 "displaced": displaced}

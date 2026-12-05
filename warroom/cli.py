@@ -31,9 +31,10 @@ def _core(a):
     from .app import Core
     if a.demo:
         from . import synth
-        d = Path(tempfile.mkdtemp())
-        synth.generate(d)
-        return Core(ingest.build_records(d), source="SYNTHETIC DEMO DATA (not real matches)")
+        with tempfile.TemporaryDirectory() as d:  # records are in memory once built: nothing is left behind
+            synth.generate(Path(d))
+            recs = ingest.build_records(Path(d))
+        return Core(recs, source="SYNTHETIC DEMO DATA (not real matches)")
     p = Path(a.records)
     if not p.exists():
         sys.exit(f"{p} missing: run `warroom build` first (or use --demo).")
@@ -67,7 +68,7 @@ def main(argv=None):
         s.add_argument("--records", default=str(DEFAULT_CACHE))
         s.add_argument("--demo", action="store_true", help="synthetic data, no GRID needed")
         if name == "brief":
-            s.add_argument("--html", action="store_true", help="self-contained one-page HTML instead of Markdown")
+            s.add_argument("--html", action="store_true", help="self-contained printable HTML instead of Markdown")
             s.add_argument("team", help="our team"), s.add_argument("opp", help="opponent")
         if name == "serve":
             s.add_argument("--port", type=int, default=8780)

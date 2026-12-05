@@ -459,7 +459,7 @@ def test_contest_wording_and_noban_button():
     for f in ("web/index.html", "warroom/brief.py", "README.md"):
         t = (root / f).read_text()
         assert "pick rate" not in t.lower(), f
-    assert "Opp pick or ban" in (root / "web/index.html").read_text()
+    assert "Opp contest score" in (root / "web/index.html").read_text() and "Opp pick or ban" not in (root / "web/index.html").read_text()
     assert "d_noban').disabled" in (root / "web/index.html").read_text()
 
 
@@ -626,3 +626,17 @@ def test_docs_do_not_call_rakan_a_plain_ban():
     for f in ("README.md", "docs/VIDEO_SCRIPT.md"):
         t = (root / f).read_text()
         assert not [l for l in t.splitlines() if "Rakan" in l and ("an candidate" in l or "priority ban" in l)], f
+
+
+def test_demo_cli_leaves_no_temp_dir(monkeypatch, tmp_path):
+    import argparse, tempfile
+    from warroom import cli
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    cli._core(argparse.Namespace(demo=True, records="x"))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_board_keeps_the_draft_on_perspective_change():
+    html = open("web/index.html", encoding="utf-8").read()
+    assert "$('#d_me').onchange=refresh" in html  # perspective change no longer clears the draft
+    assert html.count("confirm(") >= 4 and "localStorage" in html  # destructive controls ask; reload restores

@@ -155,12 +155,17 @@ async function init(){
   if(c9){$('#d_blue').value=c9.id;$('#p_me').value=c9.id}
   $('#d_red').selectedIndex=other;$('#p_opp').selectedIndex=other;$('#s_team').selectedIndex=other;
   $('#s_go').onclick=scout;$('#p_go').onclick=plan;scout();
-  ['d_blue','d_red'].forEach(i=>$('#'+i).onchange=()=>{ST.locked=[];ST.draft=[];ST.games=[];refresh()});
-  ['d_me','d_first'].forEach(i=>$('#'+i).onchange=()=>{ST.draft=[];refresh()}); // sides/first pick swap between games: keep Fearless locks and history
-  $('#d_swap').onclick=()=>{const b=$('#d_blue').value;$('#d_blue').value=$('#d_red').value;$('#d_red').value=b;$('#d_me').value=FLIP[$('#d_me').value];ST.draft=[];refresh()}; // next game: sides swap, Fearless locks stay
+  restore();
+  const worth=()=>ST.draft.length||ST.locked.length, ask=m=>!worth()||confirm(m+' This clears the entered picks and bans and cannot be undone.');
+  // changing a team starts a new series; a changed team or first selection changes the draft order
+  ['d_blue','d_red'].forEach(i=>{$('#'+i).dataset.v=$('#'+i).value;$('#'+i).onchange=e=>{const el=e.target;if(!ask('Changing a team starts a new series.')){el.value=el.dataset.v;return}el.dataset.v=el.value;ST.locked=[];ST.draft=[];ST.games=[];refresh()}});
+  $('#d_me').onchange=refresh; // only whose advice is shown: the draft stays
+  $('#d_first').dataset.v=$('#d_first').value;
+  $('#d_first').onchange=e=>{const el=e.target;if(ST.draft.length&&!confirm('Changing the first selection changes the draft order. This clears this game\'s picks and bans.')){el.value=el.dataset.v;return}el.dataset.v=el.value;ST.draft=[];refresh()};
+  $('#d_swap').onclick=()=>{if(ST.draft.length&&!confirm('Swapping sides clears this game\'s picks and bans. Fearless locks stay.'))return;const b=$('#d_blue').value;$('#d_blue').value=$('#d_red').value;$('#d_red').value=b;$('#d_blue').dataset.v=$('#d_blue').value;$('#d_red').dataset.v=$('#d_red').value;$('#d_me').value=FLIP[$('#d_me').value];ST.draft=[];refresh()}; // next game: sides swap, Fearless locks stay
   $('#d_q').oninput=renderChamps;
   $('#d_noban').onclick=()=>add(null);
-  $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{ST.draft=[];refresh()};
+  $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{if(ST.draft.length&&!confirm('Clear this game\'s picks and bans?'))return;ST.draft=[];refresh()};
   $('#d_next').onclick=()=>{if(ST.draft.length<20||ST.games.length>=4)return;ST.locked=[...new Set([...ST.locked,...ST.draft.filter(s=>s.action=='pick').map(s=>s.champion)])];ST.games.push(ST.draft.length);ST.draft=[];refresh()};
   refresh();
   const t=location.hash.slice(1),tb=document.querySelector(`#nav button[data-t="${t}"]`);if(tb)tb.click();
@@ -168,7 +173,7 @@ async function init(){
 const list=(a,empty='none')=>a.length?a.map(x=>`<span class="tag">${esc(x.champion)} ${x.count}</span>`).join(''):empty;
 function sideCol(cls,label,t){
   return `<div class="${cls}"><h3 style="margin-top:0">${label}: ${t.wins}/${t.games} won</h3>
-   <table><tr><td>Picks</td><td>${list(t.top_picks)}</td></tr><tr><td>Bans</td><td>${list(t.top_bans)}</td></tr><tr><td>First pick</td><td>${list(t.first_pick)}</td></tr></table></div>`}
+   <table><tr><td>Picks</td><td>${list(t.top_picks)}</td></tr><tr><td>Bans</td><td>${list(t.top_bans)}</td></tr><tr><td>Opening pick (opened ${t.opened})</td><td>${list(t.first_pick)}</td></tr></table></div>`}
 async function scout(){
   $('#s_note').textContent='loading';
   const q=new URLSearchParams({team:$('#s_team').value,last_n:$('#s_n').value,side:$('#s_side').value,my_team:myTeam($('#d_blue').value,$('#d_red').value,$('#d_me').value)});
@@ -181,15 +186,15 @@ async function scout(){
   $('#s_out').innerHTML=`<div class="third"><div class="name">${esc(r.team.name)}</div>
     <div class="stat"><b>${d.wins}-${d.games-d.wins}</b><span>record in window</span></div>
     <div class="stat"><b>${el??'-'}</b><span>Elo</span></div>
-    <div class="stat"><b>${f.fearless_series}</b><span>Fearless series seen</span></div></div>
+    <div class="stat"><b>${f.fearless_series}</b><span>Fearless series seen, all history</span></div></div>
    <div class="cols"><div><div class="panel"><h2>What to prepare for <span class="note">(window and side filter above)</span></h2>${r.insights.map(i=>`<details class="finding ${i.kind}"><summary><b>${esc(i.head)}</b><span class="tag">${esc(i.tag)}</span><small>n=${i.n}</small></summary><p>${esc(i.text)}</p></details>`).join('')||'<div class="empty">Not enough games for a reliable pattern.</div>'}
-      <h3>By side (last games of the window, both sides)</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
+      <h3>By side (within their last ${$('#s_n').value||'all'} games on both sides, so fewer per side)</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
       <h3>By patch</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
     <div class="panel"><h2>First objectives</h2><div class="kpi">${kp('First blood',m.first_blood)}${kp('Dragon',m.first_dragon)}${kp('Herald',m.first_herald)}${kp('Grubs',m.first_grub)}${kp('Tower',m.first_tower)}${kp('Baron',m.first_baron)}</div>
-     <h3>Drafting by Fearless game number (2-0 sweeps included)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks}</td><td>${list(g.top_picks.slice(0,3))}</td></tr>`).join('')}</table>
+     <h3>Drafting by Fearless game number (all history, 2-0 sweeps included; later games have fewer series)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks}</td><td>${list(g.top_picks.slice(0,3))}</td></tr>`).join('')}</table>
      <h3>Player pools</h3>${['top','jng','mid','bot','sup'].map(role=>d.pools[role].slice(0,1).map(p=>`<div style="margin:3px 0"><b>${role} ${esc(p.player)}</b> <span class="note">${p.games} games</span><br>${p.champions.slice(0,6).map(c=>`<span class="tag">${esc(c.champion)} ${c.wins}/${c.n}</span>`).join('')}</div>`).join('')).join('')}</div></div>
-    <div class="panel"><h2>Picks</h2>${tbl(d.picks,true)}<h3>Opening pick of the game</h3>${tbl(d.first_pick)}</div>
-    <div class="panel"><h2>Bans they make</h2>${tbl(d.bans_by)}<h3>Bans against them</h3>${tbl(d.bans_against)}</div>
+    <div class="panel"><h2>Picks</h2>${tbl(d.picks,true)}<h3>Opening pick: first pick of the game, only when they had first selection (${d.open_games} of ${d.games} games)</h3>${tbl(d.first_pick)}</div>
+    <div class="panel"><h2>Bans they make <span class="note">(${d.ban_games} games with a full ban log)</span></h2>${tbl(d.bans_by)}<h3>Bans against them (same ${d.ban_games} games)</h3>${tbl(d.bans_against)}</div>
 </div>`;
 }
 async function plan(){
@@ -207,11 +212,11 @@ async function plan(){
     return `<tr class="row" title="${esc(WHY[o.window])}"><td><b>${esc(o.champion)}</b></td><td><span class="call ${o.window}">${r.advice.label[o.window]}</span></td>
      <td><div class="sc"><div class="bar"><i style="width:${(o.score-lo)/(hi-lo)*100}%"></i></div><em>${o.score.toFixed(2)}</em></div></td>
      <td class="n">${pct(o.opp_contest)} <small>${o.opp_picks} picks in ${o.opp_games}, ${o.opp_bans} bans in ${o.opp_ban_games}</small></td><td class="n">${rec}</td><td class="n">${o.role_games}</td></tr>
-     <tr class="det" hidden><td colspan="6">${esc(WHY[o.window])} ${esc(opp)} picked it in ${o.opp_picks} of ${o.opp_games} recent games and banned it in ${o.opp_bans} of ${o.opp_ban_games} games with a complete ban log. A ban counts for half a pick, because a pick locks the champion for the rest of the series. We have ${o.role_games} ${o.role_games==1?'game':'games'} on it in this role and are ${rec} with it overall.${o.also.length?` It also appears in our ${o.also.join(' and ')} pool, so it is listed here only, where we play it most.`:''}</td></tr>`};
+     <tr class="det" hidden><td colspan="6">${esc(WHY[o.window])} ${esc(opp)} picked it in ${o.opp_picks} of ${o.opp_games} recent games and banned it in ${o.opp_bans} of ${o.opp_ban_games} games with a complete ban log. The contest score adds how often they pick it to half of how often they ban it, because a ban counts for half a pick: because a pick locks the champion for the rest of the series. We have ${o.role_games} ${o.role_games==1?'game':'games'} on it in this role and are ${rec} with it overall.${o.also.length?` It also appears in our ${o.also.join(' and ')} pool, so it is listed here only, where we play it most.`:''}</td></tr>`};
   const oppName=META.teams.find(t=>t.id==opp).name;
   $('#p_out').innerHTML=`<p class="note">${esc(META.teams.find(t=>t.id==me).name)} against ${esc(oppName)}; ${locked.length?locked.length+' locked champions left out':(same?'no champions locked yet':'no locks applied (the Draft board has other teams)')}; ${left} ${left==1?'game':'games'} left. Click a row for the reasoning.</p>
    <table class="pt"><colgroup><col style="width:150px"><col style="width:90px"><col><col style="width:170px"><col style="width:70px"><col style="width:70px"></colgroup>
-   <tr><th>Champion</th><th>Call</th><th>Score</th><th class="n">Opp pick or ban</th><th class="n">Our W-L</th><th class="n">Role games</th></tr>`+
+   <tr><th>Champion</th><th>Call</th><th>Score</th><th class="n" title="How often they pick it plus half of how often they ban it. A score for how much they contest it, not a rate.">Opp contest score</th><th class="n">Our W-L</th><th class="n">Role games</th></tr>`+
    Object.entries(r.roles).map(([role,v])=>`<tr class="role"><th colspan="6">${role.toUpperCase()}${v.warning?`<span>${esc(v.warning)}</span>`:''}</th></tr>`+(v.options.map(o=>row(o,oppName)).join('')||'<tr><td colspan="6" class="note">no history</td></tr>')).join('')+`</table>
    <p class="note legend">${WHY.keep?`<span class="call early">early</span> spend ${esc(WHY.spend)} &nbsp; <span class="call hold">hold</span> keep ${esc(WHY.keep)}`:'<span class="call early">play now</span> last game, nothing to save for'} &nbsp; <span class="call contested">contested</span> they go for it often and our edge on it is below the role median. Calls rank each champion against the other options in its role by how often the opponent picks or bans them. In hard Fearless a champion either side plays is gone for the series. Score is the model's champion effect plus our results on it; it does not simulate the opponent's replies.</p>`;
   document.querySelectorAll('#p_out tr.row').forEach(t=>t.onclick=()=>{const d=t.nextElementSibling;d.hidden=!d.hidden});
@@ -230,8 +235,15 @@ function renderChamps(){
   document.querySelectorAll('.champ').forEach(b=>b.onclick=()=>add(b.dataset.c));
 }
 function add(c){const s=slots()[ST.draft.length];if(!s||BUSY||(c===null&&s.action!='ban')||(c!==null&&blocked(c,ST.draft,ST.locked,s)))return;ST.draft.push({action:s.action,side:s.side,champion:c});refresh()}
+const KEY='warroom.draft', SEL=['d_blue','d_red','d_me','d_first'];
+function save(){try{localStorage.setItem(KEY,JSON.stringify({ST:{draft:ST.draft,locked:ST.locked,games:ST.games},sel:SEL.map(i=>$('#'+i).value)}))}catch(e){}}
+function restore(){ // a reload keeps the series: locked games and the draft in progress
+  try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(!v)return;
+   if(!SEL.every((i,k)=>[...$('#'+i).options].some(o=>o.value==v.sel[k])))return;
+   SEL.forEach((i,k)=>$('#'+i).value=v.sel[k]);Object.assign(ST,{draft:v.ST.draft||[],locked:v.ST.locked||[],games:v.ST.games||[]})}catch(e){}
+}
 async function refresh(){
-  renderOrder();renderChamps();BUSY=true;const my=++REQ;
+  save();renderOrder();renderChamps();BUSY=true;const my=++REQ;
   const body={blue_team:$('#d_blue').value,red_team:$('#d_red').value,my_side:$('#d_me').value,first_selection:$('#d_first').value,draft:ST.draft,locked:ST.locked};
   let r;try{r=await api('/api/draft',body)}catch(e){r={error:'Request failed: '+e.message}}
   if(my!=REQ)return;BUSY=false;if(r.error){$('#recs').className='empty';$('#recs').textContent=r.error;return}

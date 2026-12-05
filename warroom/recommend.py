@@ -104,7 +104,7 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
 
 CONTEST_MIN = 0.10  # below about one game in ten the opponent is not contesting it, whatever its rank in the role
 BAN_WEIGHT = 0.5  # a ban costs us a champion for one game; a pick locks it for the rest of the series
-HOLD_MAX = 0.25  # never advise holding a champion the opponent picks or bans in more than about a quarter of games
+HOLD_MAX = 0.25  # never advise holding a champion whose contest score (pick rate + BAN_WEIGHT x ban rate) is above this
 
 
 def window_advice(left: int) -> dict:
@@ -256,9 +256,9 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
                 ("in our plan" if row["champion"] in ours else "ban") if row["win"]["p"] >= 0.5 else "leave open")
     for row in d["bans_against"][:2]:
         if row["count"] >= 4:
-            add("draft", f"Opponents ban {row['champion']} against them in {row['rate']['p']:.0%} of games: "
+            add("draft", f"Opponents ban {row['champion']} against them in {row['count']} of {d['ban_games']} games with a full ban log: "
                 f"a champion this team is respected for.", d["ban_games"],
-                f"{row['champion']}: banned against them in {row['rate']['p']:.0%}", "respected")
+                f"{row['champion']}: banned against them in {row['count']}/{d['ban_games']}", "respected")
     for key, label in (("first_dragon", "dragon"), ("first_herald", "Herald"),
                        ("first_grub", "Void Grubs"), ("first_tower", "tower")):
         r = m[key]
@@ -287,11 +287,11 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
                 "That is where he was then, not where he was heading.",
                 fo["readings"], f"Before first {label}: jungler near the pit {fo['near_pit']}/{fo['readings']}", "jungle")
     g = {row["game"]: row for row in f["by_game"]}
-    if 1 in g and 3 in g and g[3]["games"] >= 5:
-        add("fearless", f"In Fearless game 3 they win {g[3]['win']['k']}/{g[3]['win']['n']} "
-            f"vs {g[1]['win']['k']}/{g[1]['win']['n']} in game 1: "
-            + ("game 3 is not worse for them. " if g[3]["win"]["p"] >= g[1]["win"]["p"] else "game 3 is worse for them. ")
-            + "Game 3 only exists if the series was not a sweep, so these are different sets of series.",
-            g[3]["games"], f"Game 3: {g[3]['win']['k']}/{g[3]['win']['n']} won vs {g[1]['win']['k']}/{g[1]['win']['n']} in game 1",
-            "worse" if g[3]["win"]["p"] < g[1]["win"]["p"] else "not worse")
+    m1 = f["game1_of_game3_series"]
+    if 3 in g and g[3]["games"] >= 5 and m1["n"] >= 5:
+        add("fearless", f"In Fearless game 3 they won {g[3]['win']['k']}/{g[3]['win']['n']}. In game 1 of those same "
+            f"{m1['n']} series they won {m1['k']}/{m1['n']}. A game 3 only exists if nobody swept, so this says little "
+            "about whether they get worse later in a series.",
+            g[3]["games"], f"Game 3: won {g[3]['win']['k']}/{g[3]['win']['n']}; game 1 of the same series: {m1['k']}/{m1['n']}",
+            "compare")
     return out

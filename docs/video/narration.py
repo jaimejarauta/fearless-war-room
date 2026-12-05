@@ -7,7 +7,7 @@ NARR = {
         ("Before a best-of-five, a League of Legends coach has to guess what the other team will pick and ban.",) * 2,
     ],
     "scout": [
-        ("Today that means a spreadsheet. This is Fearless War Room, built for Cloud9 on official match data.",) * 2,
+        ("Today that means a spreadsheet. This is Fearless War Room, built for the Cloud9 and JetBrains hackathon, on official match data.",) * 2,
         ("Choose the opponent, and it shows what they repeat.",) * 2,
         ("Every line says how many games it rests on. Here, they picked Rakan in 9 of their last 40 games.",) * 2,
     ],
@@ -17,11 +17,11 @@ NARR = {
     ],
     "draft": [
         ("On the draft board, we click a ban or a pick, and set the role.",) * 2,
-        ("After every choice, the win chance and the advice update.",) * 2,
-        ("When the game ends, we lock it, and those champions are gone for the rest of the series.",) * 2,
+        ("Each pick moves the win chance, and every choice updates the advice.",) * 2,
+        ("When a draft is complete, we lock it, and those champions are gone for the rest of the series.",) * 2,
     ],
     "brief": [
-        ("Everything fits on one page for the players: what the opponent repeats, and what we play early or hold.",) * 2,
+        ("A printable brief gives the players what the opponent repeats, and what we play early or hold.",) * 2,
     ],
     "model": [
         ("We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.",) * 2,

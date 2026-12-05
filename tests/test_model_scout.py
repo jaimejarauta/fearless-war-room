@@ -212,3 +212,55 @@ def test_copy_has_no_doubled_words(core):
     texts = [i["text"] + " " + i["head"] for t in ids for i in R.insights(core.records, t)]
     texts += [brief(core, ids[0], ids[1]), re.sub(r"<style>.*?</style>|<[^>]+>", " ", brief_html(core, ids[0], ids[1]), flags=re.S)]
     assert not [t for t in texts if re.search(r"\b([A-Za-z]+) \1\b", t, re.I)]
+
+
+def _draft_game(first_side, picks_blue, picks_red, winner="blue", n=1):
+    """A game whose draft starts with `first_side` picking; picks alternate B R R B B R R B B R style, simplified."""
+    other = "red" if first_side == "blue" else "blue"
+    seq = [(first_side, picks_blue[0] if first_side == "blue" else picks_red[0]), (other, picks_red[0] if first_side == "blue" else picks_blue[0])]
+    draft = [{"action": "pick", "side": sd, "champion": c} for sd, c in seq]
+    return {"patch": "16.1", "date": f"2026-01-0{n}", "winner_side": winner, "blue": {"team_id": "T"}, "red": {"team_id": "X"},
+            "draft": draft, "players": {"blue": [], "red": []}, "objectives": []}
+
+
+def test_opening_pick_counts_only_games_the_team_opened():
+    """T opens twice with Jarvan IV and answers once with Jarvan IV after X opened: only the two openings count."""
+    games = [_draft_game("blue", ["Jarvan IV"], ["Ahri"], n=1), _draft_game("blue", ["Jarvan IV"], ["Ahri"], n=2),
+             _draft_game("red", ["Jarvan IV"], ["Ahri"], n=3)]  # red (X) opened with Ahri; T's Jarvan IV came second
+    d = S.dossier(games, "T")
+    assert d["open_games"] == 2 and d["games"] == 3
+    assert [(r["champion"], r["count"], r["rate"]["n"]) for r in d["first_pick"]] == [("Jarvan IV", 2, 2)]
+    assert S.tendencies(games, "T")["by_side"]["blue"]["first_pick"] == [{"champion": "Jarvan IV", "count": 2}]
+    assert S.tendencies(games, "T")["by_side"]["red"]["opened"] == 0  # T was blue-side or second picker there
+
+
+def test_fearless_insight_compares_game3_with_game1_of_the_same_series(core):
+    ids = [t["id"] for t in core.meta()["teams"]]
+    for t in ids:
+        f = S.fearless_profile(core.records, t)
+        m1 = f["game1_of_game3_series"]
+        g3 = next((g for g in f["by_game"] if g["game"] == 3), None)
+        if g3:
+            assert m1["n"] == g3["games"]  # matched: the same series
+        for i in R.insights(core.records, t):
+            if i["kind"] == "fearless":
+                assert "same" in i["text"] and i["tag"] == "compare" and "worse for them" not in i["text"]
+
+
+def test_pick_advice_keeps_held_champions_for_later_games(core):
+    ids = [t["id"] for t in core.meta()["teams"]]
+    me, opp = ids[0], ids[1]
+    plan = core.series_plan({"my_team": me, "opp_team": opp})
+    held = {o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold"}
+    assert held, "fixture needs at least one held champion"
+    order = [(a, "blue" if s == "b" else "red") for a, s in __import__("warroom.app", fromlist=["x"]).DRAFT_ORDER]
+    steps, used = [], set()
+    pool = [c for c in sorted(core.model.cidx) if c not in held]
+    while order[len(steps)][0] == "ban" or order[len(steps)][1] != "blue":
+        a, sd = order[len(steps)]
+        c = next(c for c in pool if c not in used)
+        used.add(c)
+        steps.append({"action": a, "side": sd, "champion": c})
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
+    assert out["next"]["action"] == "pick" and out["next"]["side"] == "blue"
+    assert out["recommendations"] and not {r["champion"] for r in out["recommendations"]} & held
