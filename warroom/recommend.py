@@ -15,24 +15,32 @@ def _logit(p: float) -> float:
     return log(p / (1 - p))
 
 
-def role_counts(records: list[dict]) -> dict[str, Counter]:
+def role_counts(records: list[dict], team_id: str | None = None, team_weight: int = 20) -> dict[str, Counter]:
+    """How often each champion is played in each role. With `team_id`, that team's own games count
+    `team_weight` times as much, so a flex pick follows how this team plays it."""
     c: dict[str, Counter] = {}
     for r in records:
         for s in ("blue", "red"):
+            w = team_weight if r[s]["team_id"] == team_id else 1
             for pl in r["players"][s]:
-                c.setdefault(pl["champion"], Counter())[pl["role"]] += 1
+                c.setdefault(pl["champion"], Counter())[pl["role"]] += w
     return c
 
 
-def champion_roles(records: list[dict]) -> dict[str, str]:
-    return {k: v.most_common(1)[0][0] for k, v in role_counts(records).items()}
+def champion_roles(records: list[dict], team_id: str | None = None) -> dict[str, str]:
+    return {k: v.most_common(1)[0][0] for k, v in role_counts(records, team_id).items()}
 
 
-def assign_picked(champs: list[str], counts: dict[str, Counter]) -> dict[str, str]:
-    """Give each picked champion its own role, maximising the summed role frequencies (a flex pick
-    goes where the team still needs it). Brute force over role permutations: at most 5 picks."""
-    best = max(permutations(ROLES, len(champs)),
-               key=lambda p: sum(counts.get(c, Counter())[r] for c, r in zip(champs, p)), default=())
+def assign_picked(champs: list[str], counts: dict[str, Counter], fixed: dict[str, str] | None = None) -> dict[str, str]:
+    """Give each picked champion its own role, maximising the summed role shares (a flex pick
+    goes where the team still needs it). `fixed` holds roles the user set by hand: those stay.
+    Brute force over role permutations: at most 5 picks."""
+    fixed = fixed or {}
+    def share(c, r):  # how typical this role is for the champion, so popular champions do not outvote flex picks
+        k = counts.get(c, Counter())
+        return k[r] / (sum(k.values()) + 1)
+    ok = (p for p in permutations(ROLES, len(champs)) if all(p[i] == fixed.get(c, p[i]) for i, c in enumerate(champs)))
+    best = max(ok, key=lambda p: sum(share(c, r) for c, r in zip(champs, p)), default=())
     return dict(zip(champs, best))
 
 
@@ -168,7 +176,7 @@ def recommend_picks(records, model: DraftModel, my_team, unavailable: set[str], 
                     last_n: int | None = 40, top_k: int = 6, since: str | None = None,
                     open_roles: set[str] | None = None) -> list[dict]:
     n, base, cnt, win = _usage(records, my_team, last_n, since)
-    roles = champion_roles(records)
+    roles = champion_roles(records, my_team)
     rows = []
     for c, k in cnt.items():
         if c in unavailable or (role and roles.get(c) != role) or (open_roles is not None and roles.get(c) not in open_roles):

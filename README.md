@@ -27,7 +27,7 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 - In 19 games their first big objective was the dragon (median 7:48). In those games their jungler is near the pit shortly before it in 13 of 13 games with a reading.
 
 | Role | Early (they contest it) | Hold (for the last three games) | Contested, expect it gone |
-| top  | Gnar (3-1)              | Camille (2-1), K'Sante (3-1), Ambessa (2-2) | Rumble (3-4) |
+| top  | Gnar (3-1)              | K'Sante (3-1), Ambessa (2-2), Jayce (1-1) | Rumble (3-4) |
 ```
 
 ![Series brief](docs/img/brief.png)

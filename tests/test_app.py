@@ -1,5 +1,6 @@
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -250,7 +251,7 @@ def test_pick_advice_only_for_open_roles(core):
     out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
     assert out["next"]["action"] == "pick"
     assert out["recommendations"], "must suggest at least one pick"
-    assert {roles[x["champion"]] for x in out["recommendations"]} <= {"mid"}
+    assert {x["role"] for x in out["recommendations"]}.isdisjoint(out["pick_roles"].values())
 
 
 def test_flex_pick_fills_the_role_the_team_needs():
@@ -282,3 +283,43 @@ def test_print_css_keeps_champion_grid_in_columns():
     from warroom.brief import CSS
     printed = CSS[CSS.index("@media print"):]
     assert ".row{grid-template-columns:44px repeat(5,1fr)!important" in printed
+
+
+def test_user_role_overrides_the_inferred_role(core):
+    """The role a user sets on a pick wins over the inferred one."""
+    me, opp = _pair(core)
+    steps, roles = _draft_until_my_last_pick(core)
+    mine = [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "blue"]
+    body = {"blue_team": me, "red_team": opp, "my_side": "blue", "locked": []}
+    base = core.draft({**body, "draft": steps})
+    assert sorted(base["pick_roles"].values()) == sorted(set(base["pick_roles"].values()))  # one champion per role
+    want = next(r for r in ("top", "jng", "mid", "bot", "sup") if r != base["pick_roles"][mine[0]])
+    forced = [{**s, "role": want} if s["champion"] == mine[0] else s for s in steps]
+    out = core.draft({**body, "draft": forced})
+    assert out["pick_roles"][mine[0]] == want
+    with pytest.raises(ValueError):
+        core.draft({**body, "draft": [{**steps[0], "role": "carry"}] + steps[1:]})
+
+
+REAL = Path(__file__).resolve().parent.parent / "cache" / "records.jsonl"
+
+
+@pytest.mark.skipif(not REAL.exists(), reason="needs the git-ignored real-data cache")
+def test_feb9_neeko_mid_leaves_support_open():
+    from warroom import ingest
+    from warroom.app import Core
+    recs = ingest.load(REAL)
+    core = Core(recs, source="test")
+    g = next(r for r in recs if r["date"].startswith("2026-02-09") and "FlyQuest" in (r["blue"]["name"], r["red"]["name"]))
+    me = "blue" if g["blue"]["name"].startswith("Cloud9") else "red"
+    steps = sorted(g["draft"], key=lambda d: d["seq"])
+    first = steps[0]["side"]
+    mine_idx = [i for i, d in enumerate(steps) if d["action"] == "pick" and d["side"] == me]
+    cut = steps[:mine_idx[-1]]  # before our last pick, which was Rakan (support)
+    assert steps[mine_idx[-1]]["champion"] == "Rakan"
+    cut = [{"action": d["action"], "side": d["side"], "champion": d["champion"],
+            **({"role": "mid"} if d["champion"] == "Neeko" else {})} for d in cut]
+    out = core.draft({"blue_team": g["blue"]["team_id"], "red_team": g["red"]["team_id"], "my_side": me,
+                      "first_selection": first, "draft": cut, "locked": []})
+    assert out["pick_roles"]["Neeko"] == "mid"
+    assert out["recommendations"] and {x["role"] for x in out["recommendations"]} == {"sup"}

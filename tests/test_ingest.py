@@ -1,3 +1,7 @@
+from pathlib import Path
+
+import pytest
+
 from warroom import ingest, synth
 from warroom.feed import read_jsonl_zst
 
@@ -61,3 +65,31 @@ def test_assign_roles_recovers_true_roles_from_mostly_ordered_rosters():
     for g in games:
         for side in ("blue", "red"):
             assert {p["champion"]: p["role"] for p in g["players"][side]} == truth
+
+
+def test_flex_champion_takes_the_role_of_the_player_who_picked_it():
+    """Aug 1 shape: Corki is usually a support pick in the data, but Thanatos (always top) took it."""
+    names = ["Thanatos", "Blaber", "APA", "Zven", "Vulcan"]
+
+    def team(swap):
+        champs = ["Ornn", "Vi", "Ahri", "Jhin", "Corki"]  # Corki is a support in the history
+        if swap:
+            champs[0], champs[4] = "Corki", "Rell"
+        return [{"role": ingest.ROLES[k], "player": n, "player_id": n, "champion": champs[k]} for k, n in enumerate(names)]
+    games = [{"players": {"blue": team(False), "red": team(False)}} for _ in range(30)]
+    last = {"players": {"blue": team(True), "red": team(False)}}
+    ingest.assign_roles(games + [last])
+    by = {p["champion"]: p["role"] for p in last["players"]["blue"]}
+    assert by["Corki"] == "top" and by["Rell"] == "sup"
+
+
+CACHE = Path(__file__).resolve().parent.parent / "cache" / "records.jsonl"
+needs_cache = pytest.mark.skipif(not CACHE.exists(), reason="needs the git-ignored real-data cache")
+
+
+@needs_cache
+def test_cached_aug1_corki_is_labelled_by_player_role():
+    g = next(r for r in ingest.load(CACHE) if r["game_id"] == "9619cd50-2f99-4298-aa98-8f8ab72f166d")
+    side = "blue" if g["blue"]["name"].startswith("Cloud9") else "red"
+    by = {p["champion"]: p["role"] for p in g["players"][side]}
+    assert by["Corki"] == "top" and by["Camille"] == "sup"

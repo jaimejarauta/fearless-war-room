@@ -187,18 +187,22 @@ def build_records(data_dir: Path, event_filter: str | None = None, limit: int | 
 
 def assign_roles(records: list[dict], rounds: int = 4) -> None:
     """Roster order in meta/rosters.csv is not always top-jng-mid-bot-sup (e.g. Team Liquid).
-    Re-assign roles per team-game: choose the permutation of the five champions over the five
-    roles that best matches how often each champion is played in each role, iterating from the
-    roster-order prior. Pure data-driven, no hard-coded champion list."""
+    Re-assign roles per team-game: choose the permutation of the five players over the five roles
+    that best matches how often each player has played each role (a player's own history) and how
+    often each champion is played in each role, iterating from the roster-order prior. Pure
+    data-driven, no hard-coded champion list. A flex champion (Corki, Camille) takes the role of
+    the player who picked it."""
     from itertools import permutations
     from math import log
     perms = list(permutations(range(5)))
     for _ in range(rounds):
         cnt: dict[str, list[int]] = defaultdict(lambda: [0] * 5)
+        pcnt: dict[str, list[int]] = defaultdict(lambda: [0] * 5)
         for r in records:
             for side in ("blue", "red"):
                 for pl in r["players"][side]:
                     cnt[pl["champion"]][ROLES.index(pl["role"])] += 1
+                    pcnt[pl["player_id"]][ROLES.index(pl["role"])] += 1
         changed = 0
         for r in records:
             for side in ("blue", "red"):
@@ -208,6 +212,7 @@ def assign_roles(records: list[dict], rounds: int = 4) -> None:
                 best, best_s = None, -1e18
                 for perm in perms:
                     sc = sum(log((cnt[pls[i]["champion"]][perm[i]] + 0.5) / (sum(cnt[pls[i]["champion"]]) + 2.5))
+                             + log((pcnt[pls[i]["player_id"]][perm[i]] + 0.5) / (sum(pcnt[pls[i]["player_id"]]) + 2.5))
                              for i in range(5))
                     if sc > best_s:
                         best, best_s = perm, sc
