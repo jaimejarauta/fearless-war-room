@@ -25,7 +25,7 @@ Streaming ingest of GRID feeds (draft order from pick/ban events, objective time
 - **PyCharm**: [OWNER: describe what you actually did, e.g. opened the project, ran the shared run configurations in `.idea/runConfigurations` (Tests, Serve War Room), used the pytest runner and debugger on the ingest and model code. Delete anything you did not do.]
 - **Junie**: guidelines in `.junie/guidelines.md`; used for [OWNER: fill in, e.g. refactors, test generation].
 - **JetBrains Air**: [OWNER: fill in or delete].
-Other AI agents (Claude Code, Codex, Gemini) are described in `docs/AI_WORKFLOW_STORY.md`.
+Other AI coding assistants (including Codex and Gemini) are described in `docs/AI_WORKFLOW_STORY.md`.
 
 ## Links
 - Repo (public, MIT): [OWNER: paste the public repo URL once you have created it]

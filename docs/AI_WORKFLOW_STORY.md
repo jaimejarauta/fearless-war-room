@@ -5,7 +5,7 @@ Honest summary: this was a one-person project orchestrating several AI agents. T
 ## Division of labour
 | Tool | Role | Evidence |
 |---|---|---|
-| **Claude Code** (Claude Sonnet) | Read the rules and data docs, drafted the architecture, wrote the ingest, model, scouting, server and UI code and the tests, ran the data end to end and fixed bugs it found | git history, `docs/RULES.md`, `docs/DATA.md` |
+| **Main AI coding assistant** | Read the rules and data docs, drafted the architecture, wrote the ingest, model, scouting, server and UI code and the tests, ran the data end to end and fixed bugs it found | git history, `docs/RULES.md`, `docs/DATA.md` |
 | **Gemini** (free tier, via the Antigravity CLI, "plan" mode, no tools) | Acted as a judge panel: scored three candidate ideas against the five criteria and named the biggest risk of each. Its feedback picked the LoL category and added the macro context, empirical-Bayes shrinkage and honest backtest features | `docs/IDEA.md` has the verdict verbatim |
 | **Codex** (read-only) | Independent code review for bugs and rule compliance before the first commit | findings and fixes listed below |
 | **PyCharm / Junie / Air** | [OWNER: confirm. Suggested: open the repo in PyCharm, run the committed "Tests" and "Serve War Room" configurations, step through `warroom/ingest.py` in the debugger, and let Junie propose one refactor or test. Describe exactly what you did and commit `.idea` / `.junie`] | `.idea/runConfigurations`, `.junie/guidelines.md` |
@@ -20,7 +20,7 @@ Honest summary: this was a one-person project orchestrating several AI agents. T
 ## What worked and what did not
 - Having a second model (Gemini) score the ideas before coding stopped over-investing in the flashy VALORANT heatmap idea, which would have had no map art.
 - Agents are good at wiring and tests, and weak at noticing semantic data traps (problems 2 and 3 were found only by looking at real output). The rule that saved the project: look at a real screenshot of real data before trusting any number.
-- Cost: no paid API. Gemini free tier for the idea review; Claude and Codex through the owner's existing subscriptions.
+- Cost: no paid API. Gemini free tier for the idea review; the coding assistants through the owner's existing subscriptions.
 
 ## Codex review (before first commit)
 Codex (read-only sandbox) returned 15 findings. Verified and fixed:
