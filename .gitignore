@@ -24,3 +24,8 @@ __pycache__/
 !.idea/
 .idea/workspace.xml
 .idea/shelf/
+
+# demo video: keep scripts, captions and poster; the MP4, voice clips and frames are rebuilt
+docs/video/build/
+docs/video/out/
+docs/video/__pycache__/

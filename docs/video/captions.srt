@@ -1,0 +1,59 @@
+1
+00:00:00,500 --> 00:00:06,057
+Before a best-of-five, a League of Legends coach has to guess what the other team will pick and ban.
+
+2
+00:00:06,457 --> 00:00:12,383
+Today that means a spreadsheet. This is Fearless War Room, built for Cloud9 on official match data.
+
+3
+00:00:13,699 --> 00:00:16,259
+Choose the opponent, and it shows what they repeat.
+
+4
+00:00:16,659 --> 00:00:22,675
+Every line says how many games it rests on. Here, they picked Rakan in 9 of their last 40 games.
+
+5
+00:00:23,966 --> 00:00:30,193
+In this format, a champion played in one game cannot be used again in the series. That is called Fearless.
+
+6
+00:00:30,593 --> 00:00:36,903
+So the plan says which of our champions to play early, and which to keep for the last games. Each line says why.
+
+7
+00:00:38,200 --> 00:00:41,348
+On the draft board, we click a ban or a pick, and set the role.
+
+8
+00:00:41,748 --> 00:00:44,950
+After every choice, the win chance and the advice update.
+
+9
+00:00:45,350 --> 00:00:49,935
+When the game ends, we lock it, and those champions are gone for the rest of the series.
+
+10
+00:00:51,233 --> 00:00:57,086
+Everything fits on one page for the players: what the opponent repeats, and what we play early or hold.
+
+11
+00:00:58,399 --> 00:01:04,907
+We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.
+
+12
+00:01:06,200 --> 00:01:09,897
+We checked the code with PyCharm's inspections and fixed what they found.
+
+13
+00:01:10,297 --> 00:01:13,412
+The shared run configurations are in the repository.
+
+14
+00:01:14,700 --> 00:01:20,204
+It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
+
+15
+00:01:20,604 --> 00:01:25,020
+Fearless War Room. The code is public. Thank you, Cloud9 and JetBrains.
