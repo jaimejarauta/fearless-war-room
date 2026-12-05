@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Record the real app (warroom serve on :8780, real cache) at 1920x1080: one webm per scene in build/shots, plus
-build/shots/<scene>.t0 = seconds of setup to cut from the start. Cards (title, brief, JetBrains, end) are PNGs from cards.py.
+build/shots/<scene>.t0 = seconds of setup to cut from the start, and <scene>.json = element boxes ("rects", screen px) and
+event times ("marks", s after t0) that build.py zooms to. Brief, run-configuration and end cards are PNGs from cards.py.
   uv run --with playwright python capture.py"""
-import time, shutil
+import json, time, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -11,53 +12,69 @@ C9, TL = "47351", "47363"  # Cloud9 Kia, Team Liquid Alienware (ids from the cac
 shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True)
 
 
-def scene(br, name, fn):
+M = {}
+
+
+def rect(pg, key, sel):  # box of a real element in screen px, so build.py can zoom to the line being spoken
+    b = pg.locator(sel).first.bounding_box(); M["rects"][key] = [b["x"], b["y"], b["width"], b["height"]]
+
+
+def mark(key): M["marks"][key] = time.time() - M["start"]
+
+
+def scene(br, name, fn, zoom):
+    M.clear(); M.update(rects={}, marks={})
     ctx = br.new_context(viewport={"width": 1920, "height": 1080}, record_video_dir=str(OUT / name), record_video_size={"width": 1920, "height": 1080})
-    pg = ctx.new_page(); start = time.time(); pg.goto(URL); pg.wait_for_timeout(1500); pg.evaluate("document.body.style.zoom=1.3")
+    pg = ctx.new_page(); start = time.time(); pg.goto(URL); pg.wait_for_timeout(1500); pg.evaluate(f"document.body.style.zoom={zoom}"); M["start"] = start
     pre = fn(pg, "setup")  # setup is cut from the video
     t0 = time.time() - start; pg.wait_for_timeout(300); fn(pg, "show")
     pg.wait_for_timeout(1200); vid = pg.video; ctx.close()
     shutil.move(vid.path(), OUT / f"{name}.webm"); shutil.rmtree(OUT / name); (OUT / f"{name}.t0").write_text(f"{t0:.2f}")
+    (OUT / f"{name}.json").write_text(json.dumps({"rects": M["rects"], "marks": {k: v - t0 for k, v in M["marks"].items()}}))
 
 
 def scout(pg, mode):
     if mode == "setup": pg.select_option("#s_team", TL); pg.click("#s_go"); pg.wait_for_timeout(1500); return
-    pg.wait_for_timeout(18000)
-    pg.evaluate("window.scrollBy({top:700,behavior:'smooth'})"); pg.wait_for_timeout(3500)
+    rect(pg, "h1", "header h1"); rect(pg, "prep", "#s_out .cols > div"); rect(pg, "rakan", "details.finding summary")  # first finding = Rakan, 9/40
+    pg.wait_for_timeout(20000)
 
 
 def plan(pg, mode):
-    if mode == "setup": pg.click("button[data-t=plan]"); pg.select_option("#p_me", C9); pg.select_option("#p_opp", TL); return
-    pg.click("#p_go"); pg.wait_for_timeout(3500)
-    pg.click("tr.row >> nth=0"); pg.wait_for_timeout(3000)
-    pg.evaluate("window.scrollBy({top:600,behavior:'smooth'})"); pg.wait_for_timeout(3000)
+    if mode == "setup": pg.click("button[data-t=plan]"); pg.select_option("#p_me", C9); pg.select_option("#p_opp", TL); pg.click("#p_go"); pg.wait_for_timeout(3500); pg.evaluate("window.scrollTo(0, 480)"); pg.wait_for_timeout(300); return
+    rect(pg, "table", "#p_out table"); pg.wait_for_timeout(9500)
+    pg.click("tr.row >> nth=0"); pg.wait_for_timeout(500); rect(pg, "why", "#p_out tr.row >> nth=0 >> xpath=following-sibling::tr[1]")
+    pg.wait_for_timeout(5500)
 
 
 def draft(pg, mode):
     if mode == "setup":
         pg.click("button[data-t=draft]"); pg.select_option("#d_blue", C9); pg.select_option("#d_red", TL); pg.select_option("#d_me", "blue"); pg.wait_for_timeout(2000); return
     def rec():
-        pg.click("tr.rc >> nth=0"); pg.wait_for_timeout(1300)
+        pg.click("tr.rc >> nth=0"); pg.wait_for_timeout(800)
     def opp(c):
-        pg.click(f'.champ[data-c="{c}"]'); pg.wait_for_timeout(1000)
+        pg.evaluate("c => document.querySelector(`.champ[data-c='${c}']`).click()", c); pg.wait_for_timeout(550)  # in-page click: no scrolling
     def filler():
-        pg.evaluate("document.querySelector('.champ:not([disabled])').click()"); pg.wait_for_timeout(450)
-    pg.wait_for_timeout(1500)
+        pg.evaluate("document.querySelector('.champ:not([disabled])').click()"); pg.wait_for_timeout(200)
+    rect(pg, "order", "#order"); rect(pg, "odds", ".odds"); rect(pg, "recs", "#recs")
+    pg.wait_for_timeout(500)
     rec(); opp("Varus"); rec(); opp("Cassiopeia")   # bans: ours from the ranked list, theirs typed in
     rec(); opp("Bard")
     rec(); opp("Renekton"); opp("Xayah"); rec(); rec()   # picks
-    pg.select_option(".rsel >> nth=0", index=2); pg.wait_for_timeout(1500)  # set a role by hand
+    pg.select_option(".rsel >> nth=0", index=2); mark("role"); pg.wait_for_timeout(1000)  # set a role by hand
     while pg.is_disabled('#d_next'): filler()   # the rest of the draft, fast
-    pg.wait_for_timeout(1200); pg.click("#d_next"); pg.wait_for_timeout(2500)  # lock game, Fearless carries over
-    pg.wait_for_timeout(2500)
+    pg.wait_for_timeout(900); mark("lock"); pg.click("#d_next"); pg.wait_for_timeout(1500)  # lock game, Fearless carries over
+    rect(pg, "series", "#series"); pg.wait_for_timeout(3000)
 
 
 def model(pg, mode):
-    if mode == "setup": pg.click("button[data-t=model]"); pg.wait_for_timeout(2500); return
-    pg.wait_for_timeout(3000); pg.evaluate("window.scrollBy({top:500,behavior:'smooth'})"); pg.wait_for_timeout(2500)
+    if mode == "setup":
+        pg.click("button[data-t=model]"); pg.wait_for_timeout(2500)
+        # blank room under the page so the closing sentence can sit high in the frame, with the table scrolled out of view
+        pg.evaluate("document.body.style.paddingBottom='900px'; const e=document.querySelector('.tab.on p.note:last-of-type'); window.scrollBy(0, e.getBoundingClientRect().top-330)"); pg.wait_for_timeout(500); return
+    rect(pg, "sent", ".tab.on p.note:last-of-type"); pg.wait_for_timeout(9000)
 
 
 with sync_playwright() as p:
     br = p.chromium.launch()
-    for n, f in (("scout", scout), ("plan", plan), ("draft", draft), ("model", model)): scene(br, n, f); print("recorded", n, flush=True)
+    for n, f, z in (("scout", scout, 1.8), ("plan", plan, 2.4), ("draft", draft, 2.0), ("model", model, 5.5)): scene(br, n, f, z); print("recorded", n, flush=True)
     br.close()

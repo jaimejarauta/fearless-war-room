@@ -3,11 +3,11 @@ VOICE, SPEED = "af_heart", 1.0
 PAUSE = 0.4   # seconds between sentences
 LEAD, TAIL = 0.5, 0.8   # seconds before the first and after the last sentence of a scene
 NARR = {
-    "title": [
+    "open": [
         ("Before a best-of-five, a League of Legends coach has to guess what the other team will pick and ban.",) * 2,
-        ("Today that means a spreadsheet. This is Fearless War Room, built for Cloud9 on official match data.",) * 2,
     ],
     "scout": [
+        ("Today that means a spreadsheet. This is Fearless War Room, built for Cloud9 on official match data.",) * 2,
         ("Choose the opponent, and it shows what they repeat.",) * 2,
         ("Every line says how many games it rests on. Here, they picked Rakan in 9 of their last 40 games.",) * 2,
     ],
