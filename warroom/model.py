@@ -1,10 +1,12 @@
 """Draft win-probability model.
 
 Features per game (blue perspective): logit-scale Elo difference (computed
-chronologically, strictly from earlier games), blue-side flag, and a signed champion
+chronologically, strictly from earlier games) and a signed champion
 vector (+1 for each champion blue picked, -1 for red). A partial draft just has fewer
 non-zero entries, so the same model scores a draft as it unfolds. Fit with L2 logistic
-regression. Elo is updated only AFTER a game is featurised, so there is no leakage.
+regression. The model always scores from blue's side, so the intercept IS the blue-side edge (a separate
+constant "blue side" column would be collinear with it and could carry nothing). Elo is updated only AFTER
+a game is featurised, so there is no leakage.
 """
 from __future__ import annotations
 
@@ -38,16 +40,15 @@ def champion_index(records: list[dict]) -> dict[str, int]:
     return {c: i for i, c in enumerate(names)}
 
 
-def featurize(elo_diff: float, blue_side: float, blue_picks, red_picks, cidx: dict[str, int]) -> np.ndarray:
-    x = np.zeros(2 + len(cidx))
+def featurize(elo_diff: float, blue_picks, red_picks, cidx: dict[str, int]) -> np.ndarray:
+    x = np.zeros(1 + len(cidx))
     x[0] = elo_diff / 400.0
-    x[1] = blue_side
     for c in blue_picks:
         if c in cidx:
-            x[2 + cidx[c]] += 1
+            x[1 + cidx[c]] += 1
     for c in red_picks:
         if c in cidx:
-            x[2 + cidx[c]] -= 1
+            x[1 + cidx[c]] -= 1
     return x
 
 
@@ -59,7 +60,7 @@ def build_matrix(records: list[dict], cidx: dict[str, int], elo: Elo | None = No
         b, rd = r["blue"]["team_id"], r["red"]["team_id"]
         bp = [d["champion"] for d in r["draft"] if d["action"] == "pick" and d["side"] == "blue"]
         rp = [d["champion"] for d in r["draft"] if d["action"] == "pick" and d["side"] == "red"]
-        X.append(featurize(elo.get(b) - elo.get(rd), 1.0, bp, rp, cidx))
+        X.append(featurize(elo.get(b) - elo.get(rd), bp, rp, cidx))
         won = r["winner_side"] == "blue"
         y.append(1 if won else 0)
         elo.update(b, rd, won)
@@ -106,7 +107,7 @@ def backtest(records: list[dict], test_frac: float = 0.3, C: float | None = None
     X, y, _ = build_matrix(records, cidx)
     Xtr, ytr, Xte, yte = X[:cut], y[:cut], X[cut:], y[cut:]
     base_p = np.full(len(yte), ytr.mean())
-    elo_cols = [0, 1]
+    elo_cols = [0]
     C_elo = select_C(Xtr[:, elo_cols], ytr)  # baseline gets the same tuning budget as the draft model
     m_elo = LogisticRegression(C=C_elo, max_iter=1000).fit(Xtr[:, elo_cols], ytr)
     C = C or select_C(Xtr, ytr)
@@ -138,12 +139,12 @@ def _by_step(test_records, Xte, yte, m_elo, m_full, cidx) -> list[dict]:
     out = []
     for k in (0, 2, 4, 6, 8, 10):
         X = Xte.copy()
-        X[:, 2:] = 0
+        X[:, 1:] = 0
         for i, r in enumerate(test_records):
             seen = [d for d in r["draft"] if d["action"] == "pick"][:k]
-            X[i, 2:] = featurize(0, 0, [d["champion"] for d in seen if d["side"] == "blue"],
-                                 [d["champion"] for d in seen if d["side"] == "red"], cidx)[2:]
-        pe = m_elo.predict_proba(Xte[:, [0, 1]])[:, 1]
+            X[i, 1:] = featurize(0, [d["champion"] for d in seen if d["side"] == "blue"],
+                                 [d["champion"] for d in seen if d["side"] == "red"], cidx)[1:]
+        pe = m_elo.predict_proba(Xte[:, [0]])[:, 1]
         pf = m_full.predict_proba(X)[:, 1]
         out.append({"picks": k, "elo_side_log_loss": metrics(yte, pe)["log_loss"],
                     "draft_log_loss": metrics(yte, pf)["log_loss"]})
@@ -170,18 +171,15 @@ class DraftModel:
                 names[r[s]["team_id"]] = r[s]["name"]
         return cls(cidx, clf, elo, names, {i: c for c, i in cidx.items()})
 
-    def predict(self, blue_team: str | None, red_team: str | None, blue_picks, red_picks,
-                blue_side: float = 1.0) -> dict:
+    def predict(self, blue_team: str | None, red_team: str | None, blue_picks, red_picks) -> dict:
         ed = (self.elo.get(blue_team) - self.elo.get(red_team)) if blue_team and red_team else 0.0
-        x = featurize(ed, blue_side, blue_picks, red_picks, self.cidx)
+        x = featurize(ed, blue_picks, red_picks, self.cidx)
         z = float(self.clf.decision_function([x])[0])
         p = 1 / (1 + exp(-z))
         coef = self.clf.coef_[0]
-        parts = [("Team strength (Elo)", float(coef[0] * x[0])), ("Blue side", float(coef[1] * x[1]))]
-        icpt = float(self.clf.intercept_[0])
-        champ = {self.inv[i]: float(coef[2 + i] * x[2 + i]) for i in np.nonzero(x[2:])[0]}
+        parts = [("Team strength (Elo)", float(coef[0] * x[0])), ("Blue side edge", float(self.clf.intercept_[0]))]
+        champ = {self.inv[i]: float(coef[1 + i] * x[1 + i]) for i in np.nonzero(x[1:])[0]}
         parts += sorted(champ.items(), key=lambda kv: -abs(kv[1]))
-        parts.append(("Baseline", icpt))
         return {"blue_win": p, "logit": z, "drivers": [{"name": n, "logit": v} for n, v in parts],
                 "elo_blue": self.elo.get(blue_team) if blue_team else None,
                 "elo_red": self.elo.get(red_team) if red_team else None}
@@ -189,4 +187,4 @@ class DraftModel:
     def champion_effect(self, champion: str) -> float:
         """Logit contribution of this champion being on the blue side (negative = bad for blue)."""
         i = self.cidx.get(champion)
-        return float(self.clf.coef_[0][2 + i]) if i is not None else 0.0
+        return float(self.clf.coef_[0][1 + i]) if i is not None else 0.0

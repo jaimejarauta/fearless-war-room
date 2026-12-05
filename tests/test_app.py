@@ -139,8 +139,8 @@ def test_brief_html_is_offline_and_escaped(core):
 def test_brief_html_escapes_team_names(core):
     from warroom.app import Core
     from warroom.brief import brief_html
-    recs = [{**r, "blue": {**r["blue"], "name": "A<b>&Co"} if r["blue"]["team_id"] == core.records[0]["blue"]["team_id"] else r["blue"]}
-            for r in core.records]
+    tid = core.records[0]["blue"]["team_id"]
+    recs = [{**r, **{s: {**r[s], "name": "A<b>&Co"} for s in ("blue", "red") if r[s]["team_id"] == tid}} for r in core.records]
     c = Core(recs, source="test")
     t = c.meta()["teams"]
     names = [x["name"] for x in t]
@@ -159,10 +159,9 @@ def _pair(core):
 def test_brief_never_bans_a_champion_in_our_plan(core):
     from warroom.brief import _ban_split
     me, opp = _pair(core)
-    s = core.scout(opp, 40, None, me)
     plan = core.series_plan({"my_team": me, "opp_team": opp})
     ours = {o["champion"] for r in plan["roles"].values() for o in r["options"] if o["window"] in ("early", "hold")}
-    bans, keep = _ban_split(s, plan)
+    bans, keep = _ban_split(core, plan)
     assert not set(bans) & ours and set(keep) <= ours
 
 
@@ -265,7 +264,7 @@ def test_flex_pick_fills_the_role_the_team_needs():
 
 
 def test_ban_advice_skips_champions_in_our_plan(core):
-    from warroom.brief import plan_champions
+    from warroom.recommend import plan_champions
     me, opp = _pair(core)
     out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": [], "locked": []})
     ours = plan_champions(core.series_plan({"my_team": me, "opp_team": opp}))
@@ -465,3 +464,41 @@ def test_contest_wording_and_noban_button():
 
 def test_data_notes_do_not_promise_twenty_events():
     assert "20 per game" not in (Path(__file__).resolve().parent.parent / "docs/DATA.md").read_text()
+
+
+def test_same_team_on_both_sides_does_not_error(core):
+    t = core.meta()["teams"][0]["id"]
+    out = core.draft({"blue_team": t, "red_team": t, "my_side": "blue", "draft": [], "locked": []})
+    assert out["recommendations"] == [] and "different teams" in out["note"]
+
+
+def test_team_names_work_as_well_as_ids(core):
+    t = core.meta()["teams"]
+    by_id = core.draft({"blue_team": t[0]["id"], "red_team": t[1]["id"], "my_side": "blue", "draft": [], "locked": []})
+    by_name = core.draft({"blue_team": t[0]["name"], "red_team": t[1]["name"], "my_side": "blue", "draft": [], "locked": []})
+    assert by_id["prediction"]["blue_win"] == by_name["prediction"]["blue_win"]
+
+
+def test_ban_advice_frees_plan_champions_of_roles_we_already_filled(core, monkeypatch):
+    from warroom import recommend as R
+    me, opp = _pair(core)
+    steps, _ = _draft_until_my_last_pick(core)
+    steps = steps[:13]  # blue has locked three picks; the next step is our second phase ban
+    seen = {}
+    real = R.recommend_bans
+    monkeypatch.setattr(R, "recommend_bans", lambda *a, **k: seen.setdefault("un", a[4]) and real(*a, **k))
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
+    assert out["next"] == {"done": False, "action": "ban", "side": "blue", "step": 13}
+    plan = core.series_plan({"my_team": me, "opp_team": opp})
+    filled = list(out["pick_roles"].values())
+    freed = R.plan_champions(plan, filled) - {s["champion"] for s in steps}
+    still = R.plan_champions(plan, [r for r in R.ROLES if r not in filled])
+    assert still <= seen["un"] and not freed & seen["un"]
+
+
+def test_role_select_fits_inside_its_draft_slot():
+    """Rendered in headless Chrome the select was cut off: a 120 px minimum inside a 64 px slot. The slot may grow
+    and the select must be allowed to shrink to the slot."""
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert ".slot select{" in html and "min-width:0" in html.split(".slot select{")[1].split("}")[0]
+    assert ".slot{min-height:50px" in html

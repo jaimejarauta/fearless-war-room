@@ -94,6 +94,7 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
     return rows[:top_k]
 
 
+CONTEST_MIN = 0.10  # below about one game in ten the opponent is not contesting it, whatever its rank in the role
 HOLD_MAX = 0.25  # never advise holding a champion the opponent picks or bans in more than about a quarter of games
 
 
@@ -115,6 +116,11 @@ def window_advice(left: int) -> dict:
             "early": f"Opponent contests it more than most of our options in this role: spend it {spend}.",
             "hold": f"Rarely taken by the opponent: should still be open, so keep it {keep}.",
             "contested": "Opponent contests it but our edge on it is below the role median: do not plan around keeping it."}
+
+
+def plan_champions(plan, roles=None) -> set[str]:
+    """Champions the series plan says to play (early or hold), for the given roles (default all)."""
+    return {o["champion"] for r in (roles or ROLES) for o in plan["roles"][r]["options"] if o["window"] in ("early", "hold")}
 
 
 def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] | None = None,
@@ -165,7 +171,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
             risks = sorted(r["opp_contest"] for r in rows)
             cut = risks[-max(1, round(len(rows) * 0.4))]  # top ~40% of contest rates inside this role
             for r in rows:
-                if r["opp_contest"] > 0 and r["opp_contest"] >= cut or r["opp_contest"] > HOLD_MAX:
+                if r["opp_contest"] >= CONTEST_MIN and r["opp_contest"] >= cut or r["opp_contest"] > HOLD_MAX:
                     r["window"] = "early" if r["score"] >= med else "contested"
                 else:
                     r["window"] = "hold"
@@ -211,8 +217,10 @@ def _zone_text(top: list[dict]) -> str:
 
 
 def insights(records, opp_team: str, my_team: str | None = None, last_n: int | None = 40,
-             side: str | None = None) -> list[dict]:
-    """Evidence-backed statements a coach can act on (optionally for one map side)."""
+             side: str | None = None, ours: set[str] | None = None) -> list[dict]:
+    """Evidence-backed statements a coach can act on (optionally for one map side).
+    `ours` are the champions our series plan will play: those are not tagged as ban candidates."""
+    ours = ours or set()
     d = dossier(records, opp_team, last_n=last_n, side=side)
     m = macro(records, opp_team, last_n=last_n, side=side)
     f = fearless_profile(records, opp_team)
@@ -229,21 +237,22 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
         if row["count"] >= 4:
             add("draft", f"Picks {row['champion']} in {row['count']}/{n} games ({row['rate']['p']:.0%}, 95% CI "
                 f"{row['rate']['lo']:.0%}-{row['rate']['hi']:.0%}); wins {row['win']['k']}/{row['win']['n']}. "
-                + ("Ban candidate, unless we plan to play it ourselves." if row["win"]["p"] >= 0.5 else
+                + ("It is in our plan: play it early or ban it, not both." if row["champion"] in ours and row["win"]["p"] >= 0.5 else
+                   "Ban candidate, unless we plan to play it ourselves." if row["win"]["p"] >= 0.5 else
                    "Heavy use but poor results: leaving it open may be fine."), n,
                 f"{row['champion']}: {row['count']}/{n} picks, won {row['win']['k']}/{row['win']['n']}",
-                "ban" if row["win"]["p"] >= 0.5 else "leave open")
+                ("in our plan" if row["champion"] in ours else "ban") if row["win"]["p"] >= 0.5 else "leave open")
     for row in d["bans_against"][:2]:
         if row["count"] >= 4:
             add("draft", f"Opponents ban {row['champion']} against them in {row['rate']['p']:.0%} of games: "
                 f"a champion this team is respected for.", d["ban_games"],
                 f"{row['champion']}: banned against them in {row['rate']['p']:.0%}", "respected")
-    for key, label in (("first_dragon", "first dragon"), ("first_herald", "first Herald"),
-                       ("first_grub", "first Void Grubs"), ("first_tower", "first tower")):
+    for key, label in (("first_dragon", "dragon"), ("first_herald", "Herald"),
+                       ("first_grub", "Void Grubs"), ("first_tower", "tower")):
         r = m[key]
         if r["n"] >= 8 and (r["p"] >= 0.62 or r["p"] <= 0.38):
             t = f", median at {m[key]['median_time_s']/60:.1f} min" if m[key]["median_time_s"] else ""
-            add("macro", f"Takes {label} in {r['k']}/{r['n']} games ({r['p']:.0%}){t}. "
+            add("macro", f"Takes first {label} in {r['k']}/{r['n']} games ({r['p']:.0%}){t}. "
                 + (f"Plan lane priority and vision for it by {clock(round(m[key]['median_time_s']) - 60)}." if r["p"] >= 0.62 and m[key]["median_time_s"]
                    else "Contest early." if r["p"] >= 0.62 else "Early priority is not their strength: a chance to take it first."), r["n"],
                 f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", "contest" if r["p"] >= 0.62 else "weak spot")
@@ -262,7 +271,8 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
         fo = j["first_objective"][obj]
         if fo["readings"] >= 5:
             add("macro", f"In {fo['games']} games their first big objective was the {label} (median {clock(round(fo['median_time_s']))}). "
-                f"In those games their jungler is near the pit shortly before it in {fo['near_pit']} of {fo['readings']} games with a reading.",
+                f"In those games their jungler is near the pit 60 to 90 seconds before it in {fo['near_pit']} of {fo['readings']} games with a reading. "
+                "That is where he was then, not where he was heading.",
                 fo["readings"], f"Before first {label}: jungler near the pit {fo['near_pit']}/{fo['readings']}", "jungle")
     g = {row["game"]: row for row in f["by_game"]}
     if 1 in g and 3 in g and g[3]["games"] >= 5:

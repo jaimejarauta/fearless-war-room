@@ -41,7 +41,7 @@ def _norm_obj(action: str) -> str | None:
     return OBJ_PREFIX.get(action)
 
 
-POS_WINDOW_S = 600  # keep player positions for the first ten minutes only
+POS_WINDOW_S = 2400  # Herald is slain from 14:00 and sometimes after 35:00, so readings must reach well past ten minutes
 
 
 def _positions(ev: dict):
@@ -87,7 +87,7 @@ def scan_feed(path: Path, starts: dict[str, float] | None = None) -> dict[str, d
                     g["pos"].setdefault(pid, {})[int(t - started[gid])] = (x, y)
             if typ in ("team-picked-character", "team-banned-character"):
                 champ = ev["target"]["id"]
-                name = (ev["target"].get("stateDelta") or ev["target"].get("state") or {}).get("name")
+                name = (ev["target"].get("stateDelta") or ev["target"].get("state") or {}).get("name") or champ  # never None
                 g["draft"].append({
                     "action": "pick" if "picked" in typ else "ban",
                     "team_id": ev["actor"]["id"],
@@ -236,4 +236,7 @@ def save(records: list[dict], path: Path) -> None:
 
 def load(path: Path) -> list[dict]:
     with open(path, encoding="utf-8") as f:
-        return [json.loads(x) for x in f if x.strip()]
+        recs = [json.loads(x) for x in f if x.strip()]
+    for r in recs:  # a nameless pick or ban (older cache, odd feed) would crash every counter downstream
+        r["draft"] = [d for d in r["draft"] if d.get("champion")]
+    return recs

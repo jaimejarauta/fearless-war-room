@@ -10,7 +10,6 @@ from urllib.parse import parse_qs, urlparse
 from . import model as M
 from . import recommend as R
 from . import scout as S
-from .brief import plan_champions
 from .fearless import FearlessSeries
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -61,11 +60,13 @@ class Core:
         if side not in (None, "blue", "red"):
             raise ValueError("side must be blue or red")
         d = S.dossier(self.records, tid, last_n=last_n, side=side)
+        me = S.find_team(self.records, my_team) if my_team else None
+        ours = R.plan_champions(R.plan_series(self.records, self.model, me, tid, last_n=last_n or 40)) if me and me != tid else set()
         return {"team": {"id": tid, "name": self.model.names.get(tid, tid)}, "dossier": d, "side": side,
                 "macro": S.macro(self.records, tid, last_n=last_n, side=side),
                 "fearless": S.fearless_profile(self.records, tid),  # always both sides: series-level
                 "tendencies": S.tendencies(self.records, tid, last_n=last_n),
-                "insights": R.insights(self.records, tid, my_team, last_n, side=side)}
+                "insights": R.insights(self.records, tid, my_team, last_n, side=side, ours=ours)}
 
     def series_plan(self, body: dict) -> dict:
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
@@ -120,7 +121,8 @@ class Core:
         """Score the draft so far and recommend the next action."""
         steps, locked, my_side, first = self.validate_draft(body)
         order = draft_order(first)
-        blue, red = body.get("blue_team"), body.get("red_team")
+        blue = S.find_team(self.records, body["blue_team"]) if body.get("blue_team") else None  # id or name, as everywhere else
+        red = S.find_team(self.records, body["red_team"]) if body.get("red_team") else None
         picks = {"blue": [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "blue"],
                  "red": [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "red"]}
         used = {s["champion"] for s in steps if s["champion"]} | locked
@@ -144,15 +146,18 @@ class Core:
             nxt = {"done": False, "action": action, "side": side, "step": step}
             my_team = blue if my_side == "blue" else red
             opp_team = red if my_side == "blue" else blue
-            if my_team and opp_team:
+            if my_team and opp_team and my_team != opp_team:  # the same team on both sides: no matchup to advise on
                 if action == "ban" and side == my_side:
                     plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked)})
-                    recs = R.recommend_bans(self.records, self.model, my_team, opp_team, used | plan_champions(plan))
+                    # keep only the plan champions for roles we have not filled yet
+                    recs = R.recommend_bans(self.records, self.model, my_team, opp_team,
+                                            used | R.plan_champions(plan, [r for r in S.ROLES if r not in pick_roles.values()]))
                 elif action == "pick" and side == my_side:
                     recs = R.recommend_picks(self.records, self.model, my_team, used,
                                              open_roles={r for r in S.ROLES if r not in pick_roles.values()})
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked), "pick_roles": pick_roles,
-                "first_selection": first, "note": note, "displaced": displaced}
+                "first_selection": first, "note": note or ("Pick two different teams to get advice." if blue and blue == red else None),
+                "displaced": displaced}
 
     def pool_health(self, body: dict) -> dict:
         tid = S.find_team(self.records, body["team"])

@@ -30,7 +30,17 @@ def test_partial_draft_prediction(records):
     empty = m.predict(t[0], t[1], [], [])
     some = m.predict(t[0], t[1], [next(iter(m.cidx))], [])
     assert 0 < empty["blue_win"] < 1 and some["blue_win"] != empty["blue_win"]
-    assert {d["name"] for d in some["drivers"]} >= {"Team strength (Elo)", "Blue side"}
+    assert {d["name"] for d in some["drivers"]} >= {"Team strength (Elo)", "Blue side edge"}
+    side = next(d["logit"] for d in some["drivers"] if d["name"] == "Blue side edge")
+    assert side == pytest.approx(m.clf.intercept_[0]) and side != 0
+    assert "Baseline" not in {d["name"] for d in some["drivers"]}
+
+
+def test_no_constant_feature_column(records):
+    """A constant column (the old always-1 blue-side flag) carries no information and shows a meaningless +0.00."""
+    X, _, _ = M.build_matrix(sorted(records, key=lambda r: r["date"]), M.champion_index(records))
+    assert (X.std(axis=0) > 0)[0] and X.shape[1] == 1 + len(M.champion_index(records))
+    assert not any(np.ptp(X[:, j]) == 0 and X[0, j] == 1.0 for j in range(X.shape[1]))
 
 
 def test_dossier_counts_consistent(records):
@@ -141,3 +151,62 @@ def test_jungle_on_cached_real_data():
     j = S.jungle(recs, tid, last_n=40)
     assert all(0 < x["readings"] <= x["games"] for x in j["times"][1:])
     assert all(v["readings"] <= v["games"] for v in j["first_objective"].values())
+
+
+def _game(sd, pos, kill_t=300):
+    return {"patch": "16.1", "date": "2026-01-01", "winner_side": sd, "blue": {"team_id": "T"}, "red": {"team_id": "X"},
+            "objectives": [{"t": kill_t, "side": sd, "team_id": "T", "obj": "dragon"}],
+            "jng_pos": {"blue": pos, "red": []}}
+
+
+def test_near_pit_is_not_just_the_jungler_already_fighting_the_objective():
+    """The old reading (30 s before, 20 s either side) counted a jungler who was already slaying the dragon.
+    Now the reading is 60 to 90 s before the kill: a jungler at the pit only in the last 30 s is not 'near'."""
+    px, py = S.PITS["dragon"]
+    late = [[270, px, py]]  # at the pit 30 s before the kill, far away 75 s before
+    early = [[225, px, py]]  # at the pit 75 s before the kill
+    far = [[225, 1000, 1000]]
+    fo = lambda pos: S.jungle([_game("blue", pos)] * 6, "T")["first_objective"]["dragon"]
+    assert (fo(late)["readings"], fo(late)["near_pit"]) == (0, 0)  # no reading 60-90 s before: not counted at all
+    assert (fo(early)["readings"], fo(early)["near_pit"]) == (6, 6)
+    assert (fo(far)["readings"], fo(far)["near_pit"]) == (6, 0)
+    with_both = [[225, 1000, 1000], [270, px, py]]
+    assert fo(with_both)["near_pit"] == 0  # being at the pit at the last moment no longer makes him "near"
+
+
+def test_series_plan_never_calls_a_rarely_touched_champion_contested(core):
+    ids = [t["id"] for t in core.meta()["teams"]]
+    for me in ids:
+        for opp in ids:
+            if me != opp:
+                for role in core.series_plan({"my_team": me, "opp_team": opp})["roles"].values():
+                    assert all(o["opp_contest"] >= R.CONTEST_MIN for o in role["options"] if o["window"] != "hold")
+
+
+def test_scout_tags_agree_with_our_plan(core):
+    from warroom.recommend import plan_champions
+    ids = [t["id"] for t in core.meta()["teams"]]
+    me, opp = ids[0], ids[1]
+    ours = plan_champions(core.series_plan({"my_team": me, "opp_team": opp}))
+    tagged = [i["head"].split(":")[0] for i in core.scout(opp, 40, None, me)["insights"] if i.get("tag") == "ban"]
+    assert not set(tagged) & ours
+
+
+def test_brief_bans_come_from_the_ban_recommender(core):
+    from warroom.brief import _ban_split
+    from warroom.recommend import plan_champions, recommend_bans
+    ids = [t["id"] for t in core.meta()["teams"]]
+    plan = core.series_plan({"my_team": ids[0], "opp_team": ids[1]})
+    bans, keep = _ban_split(core, plan)
+    rec = [b["champion"] for b in recommend_bans(core.records, core.model, ids[0], ids[1], set())]
+    assert set(bans + keep) == set(rec) and bans == [c for c in rec if c not in plan_champions(plan)]
+    assert not set(bans) & plan_champions(plan)
+
+
+def test_copy_has_no_doubled_words(core):
+    import re
+    from warroom.brief import brief, brief_html
+    ids = [t["id"] for t in core.meta()["teams"]]
+    texts = [i["text"] + " " + i["head"] for t in ids for i in R.insights(core.records, t)]
+    texts += [brief(core, ids[0], ids[1]), re.sub(r"<style>.*?</style>|<[^>]+>", " ", brief_html(core, ids[0], ids[1]), flags=re.S)]
+    assert not [t for t in texts if re.search(r"\b([A-Za-z]+) \1\b", t, re.I)]

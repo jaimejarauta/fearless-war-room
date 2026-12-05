@@ -31,11 +31,14 @@ CHAMPS = ["Aatrox", "Ahri", "Azir", "Corki", "Jhin", "Leona", "Rell", "Sejuani",
           "Lulu", "Karma", "Zed", "Irelia", "Kalista", "Draven", "Thresh", "Lee Sin", "Nidalee", "Syndra",
           "Camille", "Renekton", "Jax", "Poppy", "Maokai", "Elise", "Vex", "Ryze", "Sylas", "Ziggs",
           "Jinx", "Tristana", "Caitlyn", "Xayah", "Senna", "Pyke", "Bard", "Zyra", "Morgana", "Blitzcrank"]
-_EXTRA = [CHAMPS[40 + i * 4: 44 + i * 4] for i in range(5)]  # 4 more per role: 60 champions, enough for 3 locked games + a 4th
-_BASE_POOLS = [CHAMPS[0:3] + CHAMPS[10:12] + CHAMPS[19:21], CHAMPS[7:10] + CHAMPS[18:19] + CHAMPS[26:27],
-              CHAMPS[1:3] + CHAMPS[12:14] + CHAMPS[22:23] + CHAMPS[25:26], CHAMPS[3:5] + CHAMPS[14:16] + CHAMPS[23:24] + CHAMPS[28:30],
-              CHAMPS[5:7] + CHAMPS[16:18] + CHAMPS[24:26]]
-ROLE_POOLS = [p + e for p, e in zip(_BASE_POOLS, _EXTRA)]
+# Each champion plays one real role, so demo drafts and screenshots show believable lineups.
+ROLE_POOLS = [
+    ["Aatrox", "Gnar", "Jayce", "Renekton", "Jax", "Camille", "Irelia", "Ambessa", "Sion", "Poppy", "Rumble"],
+    ["Vi", "Xin Zhao", "Sejuani", "Wukong", "Skarner", "Lee Sin", "Elise", "Nidalee", "Maokai"],
+    ["Ahri", "Azir", "Taliyah", "Viktor", "Orianna", "Yone", "Zed", "Syndra", "Sylas", "Ryze", "Vex", "Corki", "Ziggs"],
+    ["Jhin", "Varus", "Ezreal", "Kai'Sa", "Ashe", "Miss Fortune", "Kalista", "Draven", "Jinx", "Tristana", "Caitlyn", "Xayah"],
+    ["Leona", "Rell", "Rakan", "Nautilus", "Braum", "Alistar", "Lulu", "Karma", "Thresh", "Senna", "Pyke", "Bard", "Zyra", "Morgana", "Blitzcrank"],
+]
 TEAMS = [("1", "Alpha Esports"), ("2", "Bravo Gaming"), ("3", "Charlie Club"), ("4", "Delta Five"),
          ("5", "Echo Prime"), ("6", "Foxtrot FC")]
 PLAYERS = {t: [f"{n[:3]}{i}" for i in range(5)] for t, n in TEAMS}
@@ -85,6 +88,8 @@ def generate(out: Path, n_series: int = 60, seed: int = 7) -> Path:
             picks = {"b": [], "r": []}
             for act, sd in order:
                 pool = [c for c in CHAMPS if c not in used and (act == "ban" or c not in locked)]
+                if act == "pick":  # the side's n-th pick plays role n (top, jng, mid, bot, sup): a champion from that role's pool
+                    pool = [c for c in pool if c in ROLE_POOLS[len(picks[sd])]] or pool
                 c = rnd.choice(pool)
                 used.add(c)
                 team = blue if sd == "b" else red
@@ -102,9 +107,9 @@ def generate(out: Path, n_series: int = 60, seed: int = 7) -> Path:
             lines.append(_env(seq, ts, sid, [_ev("game-started-gameClock", {"type": "game", "id": gid}, {"type": "gameClock", "id": "x"}, gid)]))
             seq += 1
             # fixed readings so tests know the answer: blue starts in its top jungle, red in its bot jungle,
-            # and blue is at the dragon pit before the dragon and at the top pit before the Herald
-            for team, spots in ((blue, {90: (3500, 8500), 150: (3500, 8500), 195: (3500, 8500), 330: (9900, 4400), 450: (5000, 10400)}),
-                                (red, {t: (12000, 9000) for t in (90, 150, 195, 330, 450)})):
+            # and blue is at the dragon pit 75 s before the dragon (6:00) and at the top pit 75 s before the Herald (15:00)
+            for team, spots in ((blue, {90: (3500, 8500), 150: (3500, 8500), 195: (3500, 8500), 285: (9900, 4400), 825: (5000, 10400)}),
+                                (red, {t: (12000, 9000) for t in (90, 150, 195, 285, 825)})):
                 for i in range(5):
                     pid = f"{team[0]}{i}"
                     for sec, (x, y) in spots.items():
@@ -121,7 +126,7 @@ def generate(out: Path, n_series: int = 60, seed: int = 7) -> Path:
             winner = blue if blue_wins else red
             wins[winner[0]] += 1
             first = blue if rnd.random() < pb else red
-            for k, (obj, minute) in enumerate((("player-completed-slayRiftHerald", 8), ("player-completed-slayInfernalDrake", 6))):
+            for k, (obj, minute) in enumerate((("player-completed-slayRiftHerald", 15), ("player-completed-slayInfernalDrake", 6))):
                 scorer = first if k == 0 else winner
                 ts2 = ts + timedelta(minutes=minute)
                 lines.append(_env(seq, ts2, sid, [_ev(obj, {"type": "player", "id": "p", "state": {"teamId": scorer[0]}},

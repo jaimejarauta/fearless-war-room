@@ -93,3 +93,39 @@ def test_cached_aug1_corki_is_labelled_by_player_role():
     side = "blue" if g["blue"]["name"].startswith("Cloud9") else "red"
     by = {p["champion"]: p["role"] for p in g["players"][side]}
     assert by["Corki"] == "top" and by["Camille"] == "sup"
+
+
+def test_nameless_draft_entries_do_not_crash_the_brief(records, tmp_path):
+    """Codex-style fixture: a pick and a ban with champion None in the cache must not break scouting or the brief."""
+    from warroom.app import Core
+    from warroom.brief import brief, brief_html
+    recs = [dict(r, draft=[dict(d) for d in r["draft"]]) for r in records]
+    for r in recs[:30]:
+        r["draft"][0]["champion"] = None
+        r["draft"][6]["champion"] = None
+    p = tmp_path / "r.jsonl"
+    ingest.save(recs, p)
+    core = Core(ingest.load(p), source="test")
+    t = core.meta()["teams"]
+    assert brief(core, t[0]["id"], t[1]["id"]) and brief_html(core, t[0]["id"], t[1]["id"])
+
+
+def test_herald_readings_survive_past_ten_minutes(records):
+    """Herald is slain after 14:00. The ingest used to keep positions for ten minutes only, so no Herald reading existed."""
+    from warroom import scout as S
+    assert max(t for r in records for side in r["jng_pos"].values() for t, *_ in side) > 600
+    herald = [S.jungle(records, tid)["first_objective"]["herald"]["readings"] for tid in S.team_ids(records)]
+    assert sum(herald) > 0
+
+
+def test_synthetic_champions_keep_one_role(records):
+    seen = {}
+    for r in records:
+        for side in ("blue", "red"):
+            for p in r["players"][side]:
+                assert seen.setdefault(p["champion"], p["role"]) == p["role"], p["champion"]
+
+
+def test_synthetic_role_pools_split_the_champion_list():
+    flat = [c for p in synth.ROLE_POOLS for c in p]
+    assert sorted(flat) == sorted(synth.CHAMPS)

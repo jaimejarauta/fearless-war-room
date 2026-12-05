@@ -9,16 +9,21 @@ def _source(core) -> str:
     return "synthetic demo data, not real matches" if "SYNTH" in core.source.upper() else "official GRID data"
 
 
-def plan_champions(plan) -> set[str]:
-    """Champions the series plan says to play (early or hold)."""
-    return {o["champion"] for r in ROLES for o in plan["roles"][r]["options"] if o["window"] in ("early", "hold")}
+from .recommend import plan_champions, recommend_bans
 
 
-def _ban_split(s, plan):
-    """Ban candidates from the opponent's habits, split by whether they are also in our plan (never both ban and pick)."""
+def _ban_split(core, plan):
+    """Ban candidates ranked the same way as on the draft board (the opponent's habits and our own record against
+    each champion), split by whether they are also in our plan (never both ban and pick)."""
     ours = plan_champions(plan)
-    cands = [i["head"].split(":")[0] for i in s["insights"] if i.get("tag") == "ban"]
+    cands = [b["champion"] for b in recommend_bans(core.records, core.model, plan["my_team"], plan["opp_team"], set())]
     return [c for c in cands if c not in ours], [c for c in cands if c in ours]
+
+
+def _scout(core, my_team, opp_team, last_n):
+    """Scout dossier and series plan for one matchup; the scout call gets the plan so its tags agree with the brief."""
+    plan = core.series_plan({"my_team": my_team, "opp_team": opp_team, "last_n": last_n})
+    return core.scout(opp_team, last_n, None, my_team), plan
 
 
 def _macro_lines(s):
@@ -35,20 +40,19 @@ def _macro_lines(s):
 
 
 def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
-    s = core.scout(opp_team, last_n, None, my_team)
-    plan = core.series_plan({"my_team": my_team, "opp_team": opp_team, "last_n": last_n})
+    s, plan = _scout(core, my_team, opp_team, last_n)
     me, opp = core.model.names.get(plan["my_team"], my_team), s["team"]["name"]
     out = [f"# {me} vs {opp}: series brief", "",
            f"Last {s['macro']['games']} games of {opp}. Every line carries its sample size; "
            f"few games mean little.", "", "## What they repeat"]
     # objective and jungle findings have their own section below
     out += [f"- {i['text']}" for i in s["insights"] if i["kind"] != "macro"] or ["- Not enough games for a stable tendency."]
-    bans, keep = _ban_split(s, plan)
+    bans, keep = _ban_split(core, plan)
     out += ["", "## Suggested bans (only if they fit our plan)"]
-    out += [f"- Consider banning {', '.join(bans[:3])}: they pick them often and win with them, and we do not plan to play them."
+    out += [f"- Consider banning {', '.join(bans[:3])}: they pick them often, they do well with them or we do badly against them, and we do not plan to play them."
             if bans else "- No champion stands out enough to ban on evidence."]
     if keep:
-        out += [f"- {', '.join(keep)}: they pick it a lot, but it is in our plan. Either play it early or ban it, not both."]
+        out += [f"- {', '.join(keep)}: in our plan too. Play {'it' if len(keep) == 1 else 'them'} early or ban {'it' if len(keep) == 1 else 'them'}, not both."]
     out += ["", "## Objectives and early game", *_macro_lines(s)]
     adv = plan["advice"]
     out += ["", "## Our champions by role", "",
@@ -95,15 +99,13 @@ def _picked(picks, bans, n):
 
 def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     from html import escape as e
-    s = core.scout(opp_team, last_n, None, my_team)
-    plan = core.series_plan({"my_team": my_team, "opp_team": opp_team, "last_n": last_n})
+    s, plan = _scout(core, my_team, opp_team, last_n)
     me, opp = core.model.names.get(plan["my_team"], my_team), s["team"]["name"]
     opts = {r: plan["roles"][r]["options"] for r in ROLES}
     # best-scoring few per call, so the headline stays a sentence
     named = lambda w, k: ", ".join(o["champion"] for o in sorted((o for r in ROLES for o in opts[r] if o["window"] == w),
                                                                 key=lambda o: -o["score"])[:k])
     picks = s["dossier"]["picks"][:8]
-    bans = [i["head"].split(":")[0] for i in s["insights"] if i.get("tag") == "ban"]
     scale = max([p["rate"]["hi"] for p in picks] + [.1])
     pct = lambda v: f"{100 * v / scale:.1f}%"
     strip = "".join(
@@ -125,13 +127,14 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div><span class="tag">{cap}</span><br>'
                       f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"], o["opp_bans"], o["opp_games"])}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
-    bans, keep = _ban_split(s, plan)
+    bans, keep = _ban_split(core, plan)
     ask = (f"If it fits our plan, consider banning {', '.join(bans[:3])}." if bans
            else "No champion stands out enough to ban on evidence.")
     if keep:
-        ask += f" {', '.join(keep)} is in our plan too: play it or ban it, not both."
+        ask += f" {', '.join(keep)} {'is' if len(keep) == 1 else 'are'} in our plan too: play {'it' if len(keep) == 1 else 'them'} or ban {'it' if len(keep) == 1 else 'them'}, not both."
     adv = plan["advice"]
-    keep_line = f" Keep {named('hold', 3) or 'nothing'} {adv['keep']}." if adv["keep"] else ""
+    keep_line = f" Keep {named('hold', 3)} {adv['keep']}." if adv["keep"] and named("hold", 3) else ""
+    spend = f"Spend {named('early', 3)} {adv['spend']}, because they contest those." if named("early", 3) else "None of our options needs spending early."
     macro = "".join(f"<li>{e(l[2:])}</li>" for l in _macro_lines(s))
     warn = "".join(f"<li>{e(r)}: {e(plan['roles'][r]['warning'])}</li>" for r in ROLES if plan["roles"][r]["warning"])
     warn = f'<h2>Pool warnings</h2><ul class="mute">{warn}</ul>' if warn else ""
@@ -141,7 +144,7 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(me)} vs {e(opp)}: series brief</title><style>{CSS}</style><main>
 <h1>{e(me)} vs {e(opp)}</h1>
-<p class="lead">{e(ask)} Spend {e(named("early", 3) or "nothing")} {e(adv["spend"])}, because they contest those.{e(keep_line)}</p>
+<p class="lead">{e(ask)} {e(spend)}{e(keep_line)}</p>
 <p class="mute">Based on the last {s["macro"]["games"]} games of {e(opp)} in the {e(_source(core))}. Few games mean little, so each line shows how many games it rests on.</p>
 <h2>What {e(opp)} keeps picking</h2>
 <p class="mute">Share of their games. The dark bar is the rate, the gold line is the 95% interval: a wide line means we have seen too few games.</p>{strip}

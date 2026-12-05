@@ -214,6 +214,9 @@ JUNGLE_TIMES = (90, 150, 195)  # 1:30, 2:30, 3:15
 READ_WINDOW_S = 15
 PITS = {"grub": (5000, 10400), "herald": (5000, 10400), "dragon": (9900, 4400)}
 PIT_RADIUS = 3000
+# "Near the pit" is read 60 to 90 s before the kill. Any closer and it only catches the jungler already fighting the
+# objective (about four games in five for dragon); 75 s asks whether he was set up early. It says where he was, not why.
+PIT_LEAD_S, PIT_LEAD_WINDOW_S = 75, 15
 
 
 def _reading(samples, t, window=READ_WINDOW_S):
@@ -253,7 +256,7 @@ def jungle(records, team_id, last_n=None, side=None) -> dict:
         f = first[mine[0]["obj"]]
         f["games"] += 1
         f["whens"].append(mine[0]["t"])
-        xy = _reading(r.get("jng_pos", {}).get(sd, []), mine[0]["t"] - 30, 20)
+        xy = _reading(r.get("jng_pos", {}).get(sd, []), mine[0]["t"] - PIT_LEAD_S, PIT_LEAD_WINDOW_S)
         if xy:
             px, py = PITS[mine[0]["obj"]]
             f["readings"] += 1
