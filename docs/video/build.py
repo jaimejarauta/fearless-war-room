@@ -61,12 +61,24 @@ for _, (_, _, bs) in tl.items():
         o = round(t0 * SR) * 2; pcm[o:o + len(d)] = d
 with wave.open(str(B / "voice.wav"), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(bytes(pcm))
 
+def with_music(voice, out, total, music):
+    """Quiet music bed under the voice; it ducks further while someone speaks. Track and licence in music/CREDITS.txt."""
+    import subprocess
+    f = ("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit[v][sc];"
+         "[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=-21dB,afade=t=in:d=2,afade=t=out:st=%.2f:d=3[m];"
+         "[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=500[d];"
+         "[v][d]amix=inputs=2:duration=longest:normalize=0" % max(total - 3, 0))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(voice), "-stream_loop", "-1", "-i", str(music),
+                    "-filter_complex", f, "-t", "%.3f" % total, str(out)], check=True)
+    return out
+
+
 # captions: one transparent PNG per sentence, overlaid in the band
 caps = [(a, b, c) for _, (_, _, bs) in tl.items() for a, b, c, _ in bs]
 with sync_playwright() as p:
     br = p.chromium.launch(); pg = br.new_page(viewport={"width": W, "height": H})
     for i, (_, _, c) in enumerate(caps):
-        pg.set_content(f'<body style="margin:0;background:transparent"><div style="position:absolute;left:0;right:0;bottom:0;height:{BAND}px;background:#000;color:#fff;font:38px -apple-system,Helvetica,Arial,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 80px;box-sizing:border-box">{c.replace("<", "&lt;")}</div>')
+        pg.set_content(f'<body style="margin:0;background:transparent"><div style="position:absolute;left:0;right:0;bottom:0;height:{BAND}px;color:#fff;font:28px -apple-system,Helvetica,Arial,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 80px;box-sizing:border-box"><span style="background:rgba(0,0,0,.85);padding:6px 16px;border-radius:4px">{c.replace("<", "&lt;")}</span></div>')
         pg.screenshot(path=B / "caps" / f"{i}.png", omit_background=True)
     pg.screenshot(path=HERE / "poster.png") if False else None
     br.close()
@@ -75,7 +87,7 @@ chain, last = [], "0:v"
 for i, (a, b, _) in enumerate(caps):
     chain.append(f"[{last}][{i + 2}:v]overlay=enable='between(t,{a - 0.05:.3f},{b + 0.15:.3f})'[v{i}]"); last = f"v{i}"
 mp4 = OUT / "fearless-war-room-demo.mp4"
-sh("ffmpeg", "-y", "-loglevel", "error", "-i", B / "silent.mp4", "-i", B / "voice.wav", *ins, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "1:a",
+sh("ffmpeg", "-y", "-loglevel", "error", "-i", B / "silent.mp4", "-i", with_music(B / "voice.wav", B / "voice_music.wav", total, HERE / "music" / "bed.mp3"), *ins, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "1:a",
    "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-16:TP=-1.5:LRA=7", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart", mp4)
 ts = lambda x: f"{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x % 1 * 1000):03d}"
 (HERE / "captions.srt").write_text("\n".join(f"{i + 1}\n{ts(a)} --> {ts(b)}\n{c}\n" for i, (a, b, c) in enumerate(caps)))
