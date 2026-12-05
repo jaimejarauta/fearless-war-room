@@ -195,7 +195,7 @@ def assign_roles(records: list[dict], rounds: int = 4) -> None:
     from itertools import permutations
     from math import log
     perms = list(permutations(range(5)))
-    for _ in range(rounds):
+    for rnd in range(rounds):
         cnt: dict[str, list[int]] = defaultdict(lambda: [0] * 5)
         pcnt: dict[str, list[int]] = defaultdict(lambda: [0] * 5)
         for r in records:
@@ -211,8 +211,10 @@ def assign_roles(records: list[dict], rounds: int = 4) -> None:
                     continue
                 best, best_s = None, -1e18
                 for perm in perms:
+                    # first round: champions only, so a team whose roster rows are scrambled cannot teach the
+                    # player history its own order; later rounds add the (now order-free) player history
                     sc = sum(log((cnt[pls[i]["champion"]][perm[i]] + 0.5) / (sum(cnt[pls[i]["champion"]]) + 2.5))
-                             + log((pcnt[pls[i]["player_id"]][perm[i]] + 0.5) / (sum(pcnt[pls[i]["player_id"]]) + 2.5))
+                             + (log((pcnt[pls[i]["player_id"]][perm[i]] + 0.5) / (sum(pcnt[pls[i]["player_id"]]) + 2.5)) if rnd else 0)
                              for i in range(5))
                     if sc > best_s:
                         best, best_s = perm, sc
@@ -220,7 +222,7 @@ def assign_roles(records: list[dict], rounds: int = 4) -> None:
                     if ROLES[best[i]] != pl["role"]:
                         changed += 1
                     pl["role"] = ROLES[best[i]]
-        if not changed:
+        if rnd and not changed:
             break
     for r in records:
         for side in ("blue", "red"):

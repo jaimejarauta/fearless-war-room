@@ -199,7 +199,9 @@ def test_brief_bans_come_from_the_ban_recommender(core):
     plan = core.series_plan({"my_team": ids[0], "opp_team": ids[1]})
     bans, keep = _ban_split(core, plan)
     rec = [b["champion"] for b in recommend_bans(core.records, core.model, ids[0], ids[1], set())]
-    assert set(bans + keep) == set(rec) and bans == [c for c in rec if c not in plan_champions(plan)]
+    ours = plan_champions(plan)
+    assert bans == [b["champion"] for b in recommend_bans(core.records, core.model, ids[0], ids[1], ours)]
+    assert keep == [c for c in rec if c in ours]
     assert not set(bans) & plan_champions(plan)
 
 

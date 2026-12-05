@@ -12,12 +12,14 @@ def _source(core) -> str:
 from .recommend import plan_champions, recommend_bans
 
 
-def _ban_split(core, plan):
+def _ban_split(core, plan, last_n: int = 40):
     """Ban candidates ranked the same way as on the draft board (the opponent's habits and our own record against
-    each champion), split by whether they are also in our plan (never both ban and pick)."""
+    each champion, over the same window). Our plan's champions are left out before ranking, so they never use up a
+    slot; those that would have ranked are listed apart (never both ban and pick)."""
     ours = plan_champions(plan)
-    cands = [b["champion"] for b in recommend_bans(core.records, core.model, plan["my_team"], plan["opp_team"], set())]
-    return [c for c in cands if c not in ours], [c for c in cands if c in ours]
+    ask = lambda skip: [b["champion"] for b in recommend_bans(core.records, core.model, plan["my_team"], plan["opp_team"],
+                                                              skip, last_n=last_n)]
+    return ask(ours), [c for c in ask(set()) if c in ours]
 
 
 def _scout(core, my_team, opp_team, last_n):
@@ -47,7 +49,7 @@ def brief(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
            f"few games mean little.", "", "## What they repeat"]
     # objective and jungle findings have their own section below
     out += [f"- {i['text']}" for i in s["insights"] if i["kind"] != "macro"] or ["- Not enough games for a stable tendency."]
-    bans, keep = _ban_split(core, plan)
+    bans, keep = _ban_split(core, plan, last_n)
     out += ["", "## Suggested bans (only if they fit our plan)"]
     out += [f"- Consider banning {', '.join(bans[:3])}: they pick them often, they do well with them or we do badly against them, and we do not plan to play them."
             if bans else "- No champion stands out enough to ban on evidence."]
@@ -92,9 +94,11 @@ h2{font:600 18px/1.2 "Avenir Next Condensed","Arial Narrow",system-ui,sans-serif
 """
 
 
-def _picked(picks, bans, n):
+def _picked(picks, bans, n, ban_games=None):
     s = lambda k, w: f"{k} {w}" if k == 1 else f"{k} {w}s"
-    return f"{s(picks, 'pick')}, {s(bans, 'ban')} in {n}"
+    if ban_games is None or ban_games == n:
+        return f"{s(picks, 'pick')}, {s(bans, 'ban')} in {n}"
+    return f"{s(picks, 'pick')} in {n}, {s(bans, 'ban')} in {ban_games} logged games"
 
 
 def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
@@ -125,9 +129,9 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
             cap = f"{o['my_win']}-{lose}, {shown} shown" if shown < o["my_games"] else f"{o['my_win']}-{lose}"
             cells += (f'<div class="cell {o["window"]}"><strong>{e(o["champion"])}</strong>'
                       f'<div class="pips" title="our wins filled, losses empty">{pips}</div><span class="tag">{cap}</span><br>'
-                      f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"], o["opp_bans"], o["opp_games"])}</span></div>')
+                      f'<span class="tag">{plan["advice"]["label"][o["window"]]}: {_picked(o["opp_picks"], o["opp_bans"], o["opp_games"], o["opp_ban_games"])}</span></div>')
         rows += f'<div class="row"><div class="role">{r.upper()}</div>{cells}</div>'
-    bans, keep = _ban_split(core, plan)
+    bans, keep = _ban_split(core, plan, last_n)
     ask = (f"If it fits our plan, consider banning {', '.join(bans[:3])}." if bans
            else "No champion stands out enough to ban on evidence.")
     if keep:
@@ -151,7 +155,7 @@ def brief_html(core, my_team: str, opp_team: str, last_n: int = 40) -> str:
 <h2>Objectives and early game</h2><ul class="mute">{macro}</ul>
 <h2>Our champions, by role</h2>
 <div class="key">{key}
-<span><s style="border-style:dotted;border-color:#6c7680"></s>contested: likely taken, weaker for us</span></div>
+<span><s style="border-style:dotted;border-color:#6c7680"></s>contested: they go for it often and our edge on it is below the role median</span></div>
 <p class="mute">Each square is one of our games on the champion, filled if we won; past ten games the ten squares keep the same win share (the label gives the real record). In hard Fearless, a champion played once is gone for the series.</p>{rows}
 {warn}<p class="mute">Calls come from how often the opponent picks or bans each champion, not from a simulation of their replies.</p></main></html>
 """

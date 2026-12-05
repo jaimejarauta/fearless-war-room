@@ -423,11 +423,12 @@ def test_hold_has_an_absolute_contest_cutoff(records, core):
     role, v = next((k, v) for k, v in R.plan_series(records, core.model, me, opp)["roles"].items() if len(v["options"]) >= 3)
     target, others = v["options"][0]["champion"], {o["champion"] for o in v["options"][1:]}
     recs = copy.deepcopy(records)
-    for i, (r, s) in enumerate(S.team_games(recs, opp, last_n=40)):  # rivals in the role always banned, target in a third of games
+    for i, (r, s) in enumerate(S.team_games(recs, opp, last_n=40)):  # rivals in the role always banned, target in two games of three
         r["draft"] = [d for d in r["draft"] if not (d["side"] == s and d["champion"] in others | {target})]
         r["draft"] += [{"action": "ban", "side": s, "champion": c, "seq": 90 + j} for j, c in enumerate(others)]
-        if i % 3 == 0:
+        if i % 3 != 0:  # a ban counts for half a pick, so two games in three is a contest rate of one third
             r["draft"].append({"action": "ban", "side": s, "champion": target, "seq": 99})
+        r["draft"] += [{"action": "ban", "side": s, "champion": f"Filler{k}", "seq": 100 + k} for k in range(10)]  # complete ban log
     got = next(o for o in R.plan_series(recs, core.model, me, opp)["roles"][role]["options"] if o["champion"] == target)
     assert 0.3 < got["opp_contest"] < 0.4 and got["window"] != "hold"
 
@@ -502,3 +503,126 @@ def test_role_select_fits_inside_its_draft_slot():
     html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
     assert ".slot select{" in html and "min-width:0" in html.split(".slot select{")[1].split("}")[0]
     assert ".slot{min-height:50px" in html
+
+
+# ---- audit round 11 ----
+def _js(expr: str):
+    """Run front-end helpers (the one-line `const` helpers in web/index.html) in node."""
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("needs node")
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    helpers = "\n".join(l for l in html.splitlines() if l.startswith(("const myTeam=", "const blocked=")))
+    out = subprocess.run(["node", "-e", helpers + f"\nconsole.log(JSON.stringify({expr}))"], capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+def test_scout_uses_our_actual_side():
+    assert _js("myTeam('C9','TL','red')") == "TL"  # we are red: our team is the red one
+    assert _js("myTeam('C9','TL','blue')") == "C9"
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert "my_team:$('#d_blue').value" not in html and "myTeam($('#d_blue').value,$('#d_red').value,$('#d_me').value)" in html
+
+
+def test_locked_champions_can_be_banned_but_not_picked_on_the_board():
+    ban, pick = {"action": "ban"}, {"action": "pick"}
+    assert _js("blocked('Rakan',[],['Rakan'],%s)" % json.dumps(ban)) is False
+    assert _js("blocked('Rakan',[],['Rakan'],%s)" % json.dumps(pick)) is True
+    assert _js("blocked('Ahri',[{champion:'Ahri'}],[],%s)" % json.dumps(ban)) is True  # already in this draft
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert "used.has(c)" not in html  # the picker no longer greys out every lock
+
+
+def test_phase_two_bans_target_roles_the_opponent_has_not_filled(core):
+    from warroom import recommend as R
+    me, opp = _pair(core)
+    steps, _ = _draft_until_my_last_pick(core)
+    steps = steps[:13]
+    theirs = [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "red"]
+    filled = set(R.assign_picked(theirs, R.role_counts(core.records, opp)).values())
+    assert len(filled) == 3
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
+    assert out["next"]["action"] == "ban" and out["recommendations"]
+    played = {(pl["champion"], pl["role"]) for r, s in S_games(core, opp) for pl in r["players"][s]}
+    for x in out["recommendations"]:
+        roles = {r for r in R.ROLES if (x["champion"], r) in played} or {x["role"]}
+        assert roles - filled, f"{x['champion']} only plays {roles}, all filled by the opponent"
+
+
+def S_games(core, team):
+    from warroom import scout as S
+    return S.team_games(core.records, team, last_n=40)
+
+
+def test_fearless_pool_counts_are_not_limited_by_the_top_eight_cap(records, core):
+    import copy
+    from warroom import recommend as R, scout as S
+    me, opp = _pair(core)
+    recs = copy.deepcopy(records)
+    for i, (r, s) in enumerate(S.team_games(recs, me, last_n=40)):  # twelve junglers, each in several games
+        for pl in r["players"][s]:
+            if pl["role"] == "jng":
+                pl["champion"] = f"J{i % 12}"
+    pool = S.pool_for_team(recs, me, last_n=40)["jng"]
+    assert len(pool) == 12
+    top5 = {c for c, _ in pool[:5]}
+    plan = R.plan_series(recs, core.model, me, opp, locked=top5)
+    assert plan["roles"]["jng"]["depth"] == 7  # twelve minus the five locked, not eight minus five
+
+
+def test_brief_ranks_bans_after_dropping_protected_picks_and_keeps_its_window(core, monkeypatch):
+    from warroom import brief as B
+    seen = []
+
+    def fake(records, model, me, opp, unavailable, last_n=40, top_k=6, **kw):
+        seen.append(last_n)
+        return [{"champion": c} for c in "ABCDEFGH" if c not in unavailable][:top_k]
+    monkeypatch.setattr(B, "recommend_bans", fake)
+    monkeypatch.setattr(B, "plan_champions", lambda plan, roles=None: {"A", "B", "C", "D"})
+    me, opp = _pair(core)
+    plan = core.series_plan({"my_team": me, "opp_team": opp})
+    assert B._ban_split(core, plan, 20) == (list("EFGH"), list("ABCD"))
+    assert set(seen) == {20}
+    assert "banning E, F, G" in B.brief(core, me, opp, last_n=20)
+
+
+def test_contest_ignores_cut_off_ban_logs(records, core):
+    import copy
+    from warroom import recommend as R, scout as S
+    me, opp = _pair(core)
+    held = next(o["champion"] for v in R.plan_series(records, core.model, me, opp)["roles"].values() for o in v["options"])
+    recs = copy.deepcopy(records)
+    for r, s in S.team_games(recs, opp, last_n=40):  # every opponent game has a log cut to 4 bans, one of them ours
+        bans = [d for d in r["draft"] if d["action"] == "ban"][:3] + [{"action": "ban", "side": s, "champion": held, "seq": 98}]
+        r["draft"] = [d for d in r["draft"] if d["action"] != "ban"] + bans
+    row = next(o for v in R.plan_series(recs, core.model, me, opp)["roles"].values() for o in v["options"] if o["champion"] == held)
+    assert row["opp_bans"] == 0 and row["opp_ban_games"] == 0
+
+
+def test_a_one_game_ban_weighs_less_than_a_series_locking_pick(records, core):
+    import copy
+    from warroom import recommend as R, scout as S
+    me, opp = _pair(core)
+    held = next(o["champion"] for v in R.plan_series(records, core.model, me, opp)["roles"].values() for o in v["options"])
+
+    def contest(action):
+        recs = copy.deepcopy(records)
+        for r, s in S.team_games(recs, opp, last_n=40):
+            r["draft"] = [d for d in r["draft"] if not (d["champion"] == held and d["side"] == s)]
+            r["draft"].append({"action": action, "side": s, "champion": held, "seq": 99})
+        return next(o for v in R.plan_series(recs, core.model, me, opp)["roles"].values()
+                    for o in v["options"] if o["champion"] == held)["opp_contest"]
+    assert contest("ban") < contest("pick")
+
+
+def test_legend_does_not_call_a_low_contest_rate_likely_taken():
+    root = Path(__file__).resolve().parent.parent
+    for f in ("web/index.html", "warroom/brief.py"):
+        assert "likely taken" not in (root / f).read_text(), f
+
+
+def test_docs_do_not_call_rakan_a_plain_ban():
+    root = Path(__file__).resolve().parent.parent
+    for f in ("README.md", "docs/VIDEO_SCRIPT.md"):
+        t = (root / f).read_text()
+        assert not [l for l in t.splitlines() if "Rakan" in l and ("an candidate" in l or "priority ban" in l)], f

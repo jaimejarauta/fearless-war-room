@@ -150,8 +150,11 @@ class Core:
                 if action == "ban" and side == my_side:
                     plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked)})
                     # keep only the plan champions for roles we have not filled yet
+                    theirs = [x["champion"] for x in steps if x["action"] == "pick" and x["side"] != my_side]
+                    their_roles = R.assign_picked(theirs, R.role_counts(self.records, opp_team))
                     recs = R.recommend_bans(self.records, self.model, my_team, opp_team,
-                                            used | R.plan_champions(plan, [r for r in S.ROLES if r not in pick_roles.values()]))
+                                            used | R.plan_champions(plan, [r for r in S.ROLES if r not in pick_roles.values()]),
+                                            open_roles={r for r in S.ROLES if r not in their_roles.values()})
                 elif action == "pick" and side == my_side:
                     recs = R.recommend_picks(self.records, self.model, my_team, used,
                                              open_roles={r for r in S.ROLES if r not in pick_roles.values()})

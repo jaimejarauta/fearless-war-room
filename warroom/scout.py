@@ -102,7 +102,7 @@ def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) ->
             pools[role].append({
                 "player": player, "games": tot,
                 "champions": [{"champion": c, "n": v[0], "wins": v[1]} for c, v in
-                              sorted(champs.items(), key=lambda kv: -kv[1][0])[:8]],
+                              sorted(champs.items(), key=lambda kv: -kv[1][0])],  # whole pool: Fearless counts need it
             })
     return {
         "team_id": team_id, "games": n, "wins": wins, "win_rate": rate(wins, n),
@@ -123,7 +123,7 @@ def pool_for_team(records, team_id, since=None, last_n=None) -> dict[str, list[t
         for p in d["pools"][role][:2]:  # starter plus at most one sub
             for ch in p["champions"]:
                 c[ch["champion"]] += ch["n"]
-        out[role] = c.most_common(12)
+        out[role] = c.most_common()
     return out
 
 

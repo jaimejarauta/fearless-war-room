@@ -22,7 +22,8 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 `warroom brief "Cloud9" "Team Liquid"` on the real data (excerpt, last 40 games of the opponent):
 
 ```
-- Picks Rakan in 9/40 games (22%, 95% CI 12%-38%); wins 7/9. Ban candidate, unless we plan to play it ourselves.
+- Picks Ryze in 6/40 games (15%, 95% CI 7%-29%); wins 5/6. Ban candidate, unless we plan to play it ourselves.
+- Consider banning Ryze, Lee Sin, Ornn: they pick them often, they do well with them or we do badly against them, and we do not plan to play them.
 - Their jungler is most often on: own top side at 1:30 (10 of 21), own bot side at 2:30 (4 of 10), own top side at 3:15 (12 of 37). Counts are games with a position reading near that time.
 - In 19 games their first big objective was the dragon (median 7:48). In those games their jungler is near the pit 60 to 90 seconds before it in 6 of 13 games with a reading. That is where he was then, not where he was heading.
 

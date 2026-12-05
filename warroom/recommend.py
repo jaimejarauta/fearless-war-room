@@ -59,10 +59,14 @@ def _usage(records, team_id, last_n=None, since=None):
 
 
 def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: set[str],
-                   last_n: int | None = 40, top_k: int = 6, since: str | None = None) -> list[dict]:
-    """Rank champions to ban by expected logit gain = opp pick prob x (champion strength + opp comfort)."""
+                   last_n: int | None = 40, top_k: int = 6, since: str | None = None,
+                   open_roles: set[str] | None = None) -> list[dict]:
+    """Rank champions to ban by expected logit gain = opp pick prob x (champion strength + opp comfort).
+    With `open_roles`, only champions the opponent plays in one of those roles (roles it has not filled yet)."""
     n, base, cnt, win = _usage(records, opp_team, last_n, since)
     roles = champion_roles(records)
+    opp_played = Counter((pl["champion"], pl["role"]) for r, s in team_games(records, opp_team, last_n=last_n, since=since)
+                         for pl in r["players"][s])
     # my team's own record against each champion (it on the opposing side): a champion we already beat is a worse ban
     my_n, my_base, faced, my_win_vs = 0, 0.5, Counter(), Counter()
     my_games = team_games(records, my_team, last_n=last_n, since=since) if my_team else []
@@ -79,13 +83,17 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
     for c, k in cnt.items():
         if c in unavailable or k < 3:  # too few games to call a habit
             continue
+        theirs = [r for r in ROLES if opp_played[(c, r)] >= 1] or [roles.get(c)]
+        theirs = [r for r in theirs if open_roles is None or r in open_roles]
+        if not theirs:
+            continue
         p_pick = shrink(k, n, 0.0, 4.0)
         comfort = _logit(shrink(win[c], k, base, 6.0)) - _logit(base)
         strength = model.champion_effect(c)
         # how much worse (logit) my team does when facing it, shrunk toward my base rate: this team-specific term
         my_threat = (_logit(my_base) - _logit(shrink(my_win_vs[c], faced[c], my_base, 6.0))) if my_n else 0.0
         gain = p_pick * (strength + comfort + my_threat)
-        rows.append({"champion": c, "role": roles.get(c), "opp_pick_rate": k / n if n else 0, "opp_games": k,
+        rows.append({"champion": c, "role": max(theirs, key=lambda r: opp_played[(c, r)]), "opp_pick_rate": k / n if n else 0, "opp_games": k,
                      "opp_sample": n, "opp_win_rate": win[c] / k, "model_strength": strength, "my_threat": my_threat, "my_faced": faced[c],
                      "expected_logit_gain": gain, "win_prob_gain_pp": 100 * 0.25 * gain,
                      "why": f"{opp_team_name(model, opp_team)} pick it in {k}/{n} games and win {win[c]}/{k} with it."})
@@ -95,6 +103,7 @@ def recommend_bans(records, model: DraftModel, my_team, opp_team, unavailable: s
 
 
 CONTEST_MIN = 0.10  # below about one game in ten the opponent is not contesting it, whatever its rank in the role
+BAN_WEIGHT = 0.5  # a ban costs us a champion for one game; a pick locks it for the rest of the series
 HOLD_MAX = 0.25  # never advise holding a champion the opponent picks or bans in more than about a quarter of games
 
 
@@ -138,7 +147,10 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
     left = max(1, 5 - played)
     _, _, opp_cnt, _ = _usage(records, opp_team, last_n)
     opp_n = max(1, len(team_games(records, opp_team, last_n=last_n)))
-    opp_bans = Counter(d["champion"] for r, s in team_games(records, opp_team, last_n=last_n)
+    # a game with a cut-off ban log cannot say what they did not ban: count bans only over complete logs
+    full = [(r, s) for r, s in team_games(records, opp_team, last_n=last_n)
+            if sum(d["action"] == "ban" for d in r["draft"]) >= 10]
+    opp_bans = Counter(d["champion"] for r, s in full
                        for d in r["draft"] if d["action"] == "ban" and d["side"] == s and d["champion"])
     n, base, cnt, win = _usage(records, my_team, last_n)
     pool = pool_for_team(records, my_team, last_n=last_n)
@@ -160,8 +172,8 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
             if home[c][0] != role:
                 continue
             rows.append({"champion": c, "role_games": k, "my_games": cnt[c], "my_win": win[c], "score": score(c),
-                         "opp_picks": opp_cnt[c], "opp_bans": opp_bans[c], "opp_games": opp_n,
-                         "opp_contest": (opp_cnt[c] + opp_bans[c]) / opp_n,  # a champion they ban is as lost to us as one they pick
+                         "opp_picks": opp_cnt[c], "opp_bans": opp_bans[c], "opp_games": opp_n, "opp_ban_games": len(full),
+                         "opp_contest": opp_cnt[c] / opp_n + BAN_WEIGHT * opp_bans[c] / max(1, len(full)),
                          "also": [r for r in ROLES if r != role and any(x == c for x, _ in pool[r])]})
         deep = sum(1 for r in rows if r["role_games"] >= 2)  # whole unlocked pool, before truncating
         rows.sort(key=lambda r: -r["score"])

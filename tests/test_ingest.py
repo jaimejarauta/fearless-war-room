@@ -67,6 +67,23 @@ def test_assign_roles_recovers_true_roles_from_mostly_ordered_rosters():
             assert {p["champion"]: p["role"] for p in g["players"][side]} == truth
 
 
+def test_a_team_with_always_scrambled_roster_rows_is_fixed_by_the_others():
+    """One team's roster rows are always rotated; two others list theirs in order. The scrambled team's own
+    labels must not teach the player history, so every team ends with the true roles."""
+    truth = {"Gnar": "top", "Vi": "jng", "Ahri": "mid", "Jhin": "bot", "Rell": "sup"}
+    champs = list(truth)
+
+    def team(tag, shift):
+        order = champs[shift:] + champs[:shift]
+        return [{"role": ingest.ROLES[k], "player": f"{tag}{c}", "player_id": f"{tag}{c}", "champion": c} for k, c in enumerate(order)]
+    games = [{"players": {"blue": team("a", 0), "red": team("b", 0)}} for _ in range(20)]
+    games += [{"players": {"blue": team("c", 2), "red": team("a", 0)}} for _ in range(20)]
+    ingest.assign_roles(games)
+    for g in games:
+        for side in ("blue", "red"):
+            assert {p["champion"]: p["role"] for p in g["players"][side]} == truth
+
+
 def test_flex_champion_takes_the_role_of_the_player_who_picked_it():
     """Aug 1 shape: Corki is usually a support pick in the data, but Thanatos (always top) took it."""
     names = ["Thanatos", "Blaber", "APA", "Zven", "Vulcan"]
