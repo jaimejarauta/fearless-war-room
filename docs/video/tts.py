@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Kokoro-82M voice (af_heart), one wav per sentence into build/tts. Run from docs/video:
-  uv run --python 3.12 --with kokoro --with soundfile --with "misaki[en]" python tts.py"""
+  uv run --no-project --python 3.12 --with kokoro --with soundfile --with "misaki[en]" python tts.py"""
 import hashlib, json
 from pathlib import Path
 import numpy as np, soundfile as sf

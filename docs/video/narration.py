@@ -12,12 +12,13 @@ C9, JB = "[Cloud9](/klˈWd nˈIn/)", "[JetBrains](/ʤˈɛtbɹˌAnz/)"
 FW = "[Fearless](/fˈɪɹləs/)"
 NARR = {
     "open": [
-        P("Before a best-of-five, a League of Legends coach has to guess what the other team will pick and ban."),
+        P("Before a best-of-five, a coach has to guess what the other team will pick and ban."),
     ],
     "scout": [
         P(f"Today that means a spreadsheet. This is {FW} War Room, built for the {C9} and {JB} hackathon, on official match data."),
         P("Choose the opponent, and it shows what they repeat, with the number of games behind each finding."),
         P("Here, they picked [Rakan](/ɹɑkˈɑn/) in 9 of their last 40 games."),
+        P("It also reads the early game. They took the first Herald in 29 of 39 games, so Scout says to set up vision before it."),
     ],
     "plan": [
         P(f"In this format, a champion played in one game cannot be used again in the series. That is called {FW}."),
@@ -25,7 +26,7 @@ NARR = {
     ],
     "draft": [
         P("On the draft board, we click a ban or a pick."),
-        P("We set the role, and each pick moves the win chance and updates the advice."),
+        P("We set the role, and most picks move the win chance and update the advice."),
         P("When a draft is complete, we lock it, and those champions are gone for the rest of the series."),
     ],
     "brief": [

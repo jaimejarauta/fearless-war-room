@@ -141,7 +141,7 @@ details.finding p{margin:4px 0 2px;color:var(--mute);font-size:12px}
 <script>
 const $=s=>document.querySelector(s), api=(p,b)=>fetch(p,b?{method:'POST',body:JSON.stringify(b)}:{}).then(r=>r.json());
 const pct=(x,d=0)=>(100*x).toFixed(d)+'%';
-let META,ST={draft:[],locked:[],games:[],roles:{}},REQ=0,PREQ=0,EDIT=0,BUSY=false;
+let META,ST={draft:[],locked:[],games:[],roles:{}},REQ=0,PREQ=0,SREQ=0,EDIT=0,BUSY=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rateBar=r=>`<div class="bar" title="${r.k}/${r.n}, 95% CI ${pct(r.lo)} to ${pct(r.hi)}"><i style="width:${r.p*100}%"></i><u style="left:${r.lo*100}%;width:${(r.hi-r.lo)*100}%"></u></div>`;
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');if(b.dataset.t=='model'&&!$('#m_out').dataset.done)loadModel();if(b.dataset.t=='plan')plan()});
@@ -176,9 +176,9 @@ function sideCol(cls,label,t){
   return `<div class="${cls}"><h3 style="margin-top:0">${label}: ${t.wins}/${t.games} won</h3>
    <table><tr><td>Picks</td><td>${list(t.top_picks)}</td></tr><tr><td>Bans</td><td>${list(t.top_bans)}</td></tr><tr><td>Opening pick (opened ${t.opened})</td><td>${list(t.first_pick)}</td></tr></table></div>`}
 async function scout(){
-  $('#s_note').textContent='loading';
+  $('#s_note').textContent='loading';const my=++SREQ,win=$('#s_n').value||'all';
   const q=new URLSearchParams({team:$('#s_team').value,last_n:$('#s_n').value,side:$('#s_side').value,my_team:myTeam($('#d_blue').value,$('#d_red').value,$('#d_me').value)});
-  const r=await api('/api/scout?'+q);$('#s_note').textContent='';
+  const r=await api('/api/scout?'+q);if(my!=SREQ)return;$('#s_note').textContent='';
   if(r.error){$('#s_out').className='empty';$('#s_out').textContent=r.error;return}
   const d=r.dossier,m=r.macro,f=r.fearless,t=r.tendencies,el=(META.teams.find(x=>x.id==r.team.id)||{}).elo;
   const tbl=(rows,wins)=>`<table><tr><th>Champion</th><th>Rate, 95% CI</th><th class="n">Games</th>${wins?'<th class="n">Won</th>':''}</tr>`+rows.map(x=>`<tr><td>${esc(x.champion)}</td><td>${rateBar(x.rate)}</td><td class="n">${x.count}</td>${wins?`<td class="n" title="shrunk to ${pct(x.win_shrunk)}">${x.win.k}/${x.win.n}</td>`:''}</tr>`).join('')+'</table>';
@@ -189,20 +189,20 @@ async function scout(){
     <div class="stat"><b>${el??'-'}</b><span>Elo</span></div>
     <div class="stat"><b>${f.fearless_series}</b><span>Fearless series seen, all history</span></div></div>
    <div class="cols"><div><div class="panel"><h2>What to prepare for <span class="note">(window and side filter above; the Fearless line uses all history)</span></h2>${r.insights.map(i=>`<details class="finding ${i.kind}"><summary><b>${esc(i.head)}</b><span class="tag">${esc(i.tag)}</span><small>n=${i.n}</small></summary><p>${esc(i.text)}</p></details>`).join('')||'<div class="empty">Not enough games for a reliable pattern.</div>'}
-      <h3>By side (within their last ${$('#s_n').value||'all'} games on both sides, so fewer per side)</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
-      <h3>By patch (both sides, within their last ${$('#s_n').value||'all'} games)</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
+      <h3>By side (within their last ${win} games on both sides, so fewer per side; ban lists include games with a cut-off ban log)</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
+      <h3>By patch (newest four patches only, both sides, within their last ${win} games; ban lists include cut-off ban logs)</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
     <div class="panel"><h2>First objectives</h2><div class="kpi">${kp('First blood',m.first_blood)}${kp('Dragon',m.first_dragon)}${kp('Herald',m.first_herald)}${kp('Grubs',m.first_grub)}${kp('Tower',m.first_tower)}${kp('Baron',m.first_baron)}</div>
-     <h3>Drafting by Fearless game number (all history, 2-0 sweeps included; later games have fewer series)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks}</td><td>${list(g.top_picks.slice(0,3))}</td></tr>`).join('')}</table>
+     <h3>Drafting by Fearless game number (all history, 2-0 sweeps included; later games have few series, so read the counts)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks, games</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks} in ${g.win.n}</td><td>${list(g.top_picks.slice(0,3))}</td></tr>`).join('')}</table>
      <h3>Player pools</h3>${['top','jng','mid','bot','sup'].map(role=>d.pools[role].slice(0,1).map(p=>`<div style="margin:3px 0"><b>${role} ${esc(p.player)}</b> <span class="note">${p.games} games</span><br>${p.champions.slice(0,6).map(c=>`<span class="tag">${esc(c.champion)} ${c.wins}/${c.n}</span>`).join('')}</div>`).join('')).join('')}</div></div>
     <div class="panel"><h2>Picks</h2>${tbl(d.picks,true)}<h3>Opening pick: first pick of the game, only when they had first selection (${d.open_games} of ${d.games} games)</h3>${tbl(d.first_pick)}</div>
     <div class="panel"><h2>Bans they make <span class="note">(${d.ban_games} games with a full ban log)</span></h2>${tbl(d.bans_by)}<h3>Bans against them (same ${d.ban_games} games)</h3>${tbl(d.bans_against)}</div>
 </div>`;
 }
 async function plan(){
-  const me=$('#p_me').value,opp=$('#p_opp').value;
+  const me=$('#p_me').value,opp=$('#p_opp').value,my=++PREQ;
   if(me==opp){$('#p_out').className='empty';$('#p_out').textContent='Choose two different teams.';return}
   const same=(me==$('#d_blue').value&&opp==$('#d_red').value)||(me==$('#d_red').value&&opp==$('#d_blue').value);
-  const locked=same?ST.locked:[],my=++PREQ;
+  const locked=same?ST.locked:[];
   const r=await api('/api/plan',{my_team:me,opp_team:opp,locked,played:same?ST.games.length:0});
   if(my!=PREQ)return;
   if(r.error){$('#p_out').className='empty';$('#p_out').textContent=r.error;return}
@@ -213,7 +213,7 @@ async function plan(){
     return `<tr class="row" title="${esc(WHY[o.window])}"><td><b>${esc(o.champion)}</b></td><td><span class="call ${o.window}">${r.advice.label[o.window]}</span></td>
      <td><div class="sc"><div class="bar"><i style="width:${(o.score-lo)/(hi-lo)*100}%"></i></div><em>${o.score.toFixed(2)}</em></div></td>
      <td class="n">${pct(o.opp_contest)} <small>${o.opp_picks} picks in ${o.opp_games}, ${o.opp_bans} bans in ${o.opp_ban_games}</small></td><td class="n">${rec}</td><td class="n">${o.role_games}</td></tr>
-     <tr class="det" hidden><td colspan="6">${esc(WHY[o.window])} ${esc(opp)} picked it in ${o.opp_picks} of ${o.opp_games} recent games and banned it in ${o.opp_bans} of ${o.opp_ban_games} games with a complete ban log. The contest score adds how often they pick it to half of how often they ban it, because a ban counts for half a pick: because a pick locks the champion for the rest of the series. We have ${o.role_games} ${o.role_games==1?'game':'games'} on it in this role and are ${rec} with it overall.${o.also.length?` It also appears in our ${o.also.join(' and ')} pool, so it is listed here only, where we play it most.`:''}</td></tr>`};
+     <tr class="det" hidden><td colspan="6">${esc(WHY[o.window])} ${esc(opp)} picked it in ${o.opp_picks} of ${o.opp_games} recent games and banned it in ${o.opp_bans} of ${o.opp_ban_games} games with a complete ban log. The contest score adds how often they pick it to half of how often they ban it, because a pick locks the champion for the rest of the series and a ban does not. We have ${o.role_games} ${o.role_games==1?'game':'games'} on it in this role and are ${rec} with it overall.${o.also.length?` It also appears in our ${o.also.join(' and ')} pool, so it is listed here only, where we play it most.`:''}</td></tr>`};
   const oppName=META.teams.find(t=>t.id==opp).name;
   $('#p_out').innerHTML=`<p class="note">${esc(META.teams.find(t=>t.id==me).name)} against ${esc(oppName)}; ${locked.length?locked.length+' locked champions left out':(same?'no champions locked yet':'no locks applied (the Draft board has other teams)')}; ${left} ${left==1?'game':'games'} left. Click a row for the reasoning.</p>
    <table class="pt"><colgroup><col style="width:150px"><col style="width:90px"><col><col style="width:170px"><col style="width:70px"><col style="width:70px"></colgroup>
@@ -261,13 +261,13 @@ async function refresh(){
   else{const mine=n.side==$('#d_me').value;$('#rec_title').textContent=`${n.side} ${n.action}, ${mine?'our turn':'opponent'}`;
    $('#recs').className='';
    const ban=n.action=='ban';
-   $('#recs').innerHTML=!r.recommendations.length?'<div class="empty">'+(mine?'No history for this team yet.':'Waiting for the opponent. Click a champion to record their choice.')+'</div>':
+   $('#recs').innerHTML=!r.recommendations.length?'<div class="empty">'+(mine?'No candidates left for this team in the open roles.':'Waiting for the opponent. Click a champion to record their choice.')+'</div>':
    `<table class="rt"><tr><th>Champion</th><th class="n">${ban?'Opp picks':'Our picks'}</th><th class="n">${ban?'Opp W-L':'Our W-L'}</th>${ban?'<th class="n">Us vs it</th>':''}<th class="n">Model</th><th class="n">${ban?'Est. gain':'Score'}</th></tr>`+r.recommendations.map(x=>{
      const k=ban?x.opp_games:x.my_games,w=Math.round((ban?x.opp_win_rate:x.my_win_rate)*k);
      return `<tr class="rc" data-c="${esc(x.champion)}" title="${esc(x.why)}"><td><b>${esc(x.champion)}</b> <small>${esc(x.role||'')}</small></td><td class="n">${k}/${ban?x.opp_sample:x.my_sample}</td><td class="n">${w}-${k-w}</td>${ban?`<td class="n ${x.my_faced?(x.my_threat>0?'neg':'pos'):'dim'}">${x.my_faced?(x.my_threat>0?'weaker':'stronger')+' ('+x.my_faced+')':'-'}</td>`:''}<td class="n">${x.model_strength>=0?'+':''}${x.model_strength.toFixed(2)}</td><td class="n pos" title="heuristic estimate, not a calibrated probability">${ban?'+'+x.win_prob_gain_pp.toFixed(1)+' pp':x.score.toFixed(2)}</td></tr>`}).join('')+'</table>';
    document.querySelectorAll('tr.rc').forEach(e=>e.onclick=()=>add(e.dataset.c))}
   const opp=$('#d_me').value=='blue'?$('#d_red').value:$('#d_blue').value;
-  const h=await api('/api/pool',{team:opp,locked:ST.locked});
+  const h=await api('/api/pool',{team:opp,locked:ST.locked});if(my!=REQ)return;
   $('#pool').innerHTML=h.error?'':Object.entries(h.health).map(([role,v])=>`<div style="margin:2px 0"><b>${role}</b> ${pct(v.pinch)} gone: ${v.top5.map(c=>`<span class="tag ${v.locked.includes(c)?'lock':''}">${esc(c)}</span>`).join('')}</div>`).join('')+'<div class="note">Struck through: their most-played champions already locked by Fearless.</div>';
 }
 async function loadModel(){

@@ -1,63 +1,67 @@
 1
-00:00:00,700 --> 00:00:06,463
-Before a best-of-five, a League of Legends coach has to guess what the other team will pick and ban.
+00:00:00,700 --> 00:00:05,132
+Before a best-of-five, a coach has to guess what the other team will pick and ban.
 
 2
-00:00:08,166 --> 00:00:16,183
+00:00:06,833 --> 00:00:14,850
 Today that means a spreadsheet. This is Fearless War Room, built for the Cloud9 and JetBrains hackathon, on official match data.
 
 3
-00:00:16,683 --> 00:00:22,062
+00:00:15,350 --> 00:00:20,729
 Choose the opponent, and it shows what they repeat, with the number of games behind each finding.
 
 4
-00:00:22,562 --> 00:00:25,680
+00:00:21,229 --> 00:00:24,346
 Here, they picked Rakan in 9 of their last 40 games.
 
 5
-00:00:27,366 --> 00:00:33,682
-In this format, a champion played in one game cannot be used again in the series. That is called Fearless.
+00:00:24,846 --> 00:00:32,967
+It also reads the early game. They took the first Herald in 29 of 39 games, so Scout says to set up vision before it.
 
 6
-00:00:34,182 --> 00:00:40,602
-So the plan says which of our champions to play early, and which to keep for the last games. Each line says why.
+00:00:34,666 --> 00:00:40,982
+In this format, a champion played in one game cannot be used again in the series. That is called Fearless.
 
 7
-00:00:42,299 --> 00:00:44,739
-On the draft board, we click a ban or a pick.
+00:00:41,482 --> 00:00:47,902
+So the plan says which of our champions to play early, and which to keep for the last games. Each line says why.
 
 8
-00:00:45,239 --> 00:00:49,257
-We set the role, and each pick moves the win chance and updates the advice.
+00:00:49,600 --> 00:00:52,039
+On the draft board, we click a ban or a pick.
 
 9
-00:00:49,757 --> 00:00:54,701
-When a draft is complete, we lock it, and those champions are gone for the rest of the series.
+00:00:52,539 --> 00:00:56,462
+We set the role, and most picks move the win chance and update the advice.
 
 10
-00:00:56,399 --> 00:01:01,787
-A printable brief gives the players what the opponent repeats, and what we play early or hold.
+00:00:56,962 --> 00:01:01,906
+When a draft is complete, we lock it, and those champions are gone for the rest of the series.
 
 11
-00:01:03,500 --> 00:01:10,143
-We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.
+00:01:03,600 --> 00:01:08,987
+A printable brief gives the players what the opponent repeats, and what we play early or hold.
 
 12
-00:01:11,833 --> 00:01:14,351
-We developed and ran the project in PyCharm.
+00:01:10,700 --> 00:01:17,343
+We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.
 
 13
-00:01:14,851 --> 00:01:20,294
-Two shared run configurations, Tests and Serve War Room, give everyone the same setup.
+00:01:19,033 --> 00:01:21,551
+We developed and ran the project in PyCharm.
 
 14
-00:01:20,794 --> 00:01:24,388
-Junie follows the project rules in .junie/guidelines.md.
+00:01:22,051 --> 00:01:27,494
+Two shared run configurations, Tests and Serve War Room, give everyone the same setup.
 
 15
-00:01:26,099 --> 00:01:31,679
-It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
+00:01:27,994 --> 00:01:31,588
+Junie follows the project rules in .junie/guidelines.md.
 
 16
-00:01:32,179 --> 00:01:36,762
+00:01:33,299 --> 00:01:38,879
+It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
+
+17
+00:01:39,379 --> 00:01:43,962
 Fearless War Room, and the code is public. Thank you, Cloud9 and JetBrains.

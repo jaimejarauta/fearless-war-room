@@ -67,8 +67,8 @@ def info(name):
 # Times in kfs are seconds into the piece. A piece may start slightly before its scene's voice so the cut is not on the first word.
 BRIEF_BARS, BRIEF_TOP = (None, 960, 650, 1.1), (None, 720, 170, 1.6)
 PIECES = [
-    (S("open"), "cards/brief.png", [(0.01, None, 720, 300, 1.4), (4.8, None, 960, 420, 1.1, 4.8)], None),   # the finished one-page brief, a real capture
-    (S("scout") - 2.1, "shots/scout.webm", [(2.2, "h1", .5, .5, 2.0), (9.8, "prep", .45, .08, 1.7), (14.6, "rakan", .5, .5, 1.95)], None),
+    (S("open"), "cards/brief.png", [(0.01, None, 720, 300, 1.4), (4.8, None, 960, 420, 1.1, 4.8)], None),   # the finished printable brief, a real capture
+    (S("scout") - 2.1, "shots/scout.webm", [(2.2, "h1", .5, .5, 2.0), (9.8, "prep", .45, .08, 1.7), (14.6, "rakan", .5, .5, 1.95), (21.6, "herald", .5, .3, 1.8)], None),
     (S("plan"), "shots/plan.webm", [(0.01, "table", .46, .09, 1.0), (6.5, "table", .46, .09, 1.15, 6.5), (11.0, "why", .5, .5, 1.0)], None),
     (S("draft"), "shots/draft.webm", [(1.6, "order", .3, .5, 1.6), (4.3, "odds", .5, .5, 1.7), (6.6, "recs", .5, .35, 1.5), (9.4, "series", .5, .5, 1.7)], ("lock", 8.6)),
     (S("brief"), "cards/brief.png", [(0.01, *BRIEF_TOP), (3.6, *BRIEF_BARS)], None),

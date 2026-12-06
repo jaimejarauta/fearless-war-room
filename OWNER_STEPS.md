@@ -1,6 +1,6 @@
 # OWNER_STEPS: what only you can do (deadline 2027-01-12 11:00 PST = 20:00 in Spain)
 
-Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo; `origin` points at github.com/jaimejarauta/fearless-war-room (check it is public, step 5). Tests: 101 passing. Do these in order. Nothing below has been done for you.
+Project folder: `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains` (a symlink to `cloud9-jetbrains.nosync`). It has its own git repo; `origin` points at github.com/jaimejarauta/fearless-war-room (check it is public, step 5). Tests: 109 passing. Do these in order. Nothing below has been done for you.
 
 ## 1. Join the hackathon on Devpost
 1. Open https://cloud9.devpost.com/ and click **Join hackathon**. Log in or click **Sign up** to create a free Devpost account, then accept the hackathon terms yourself.
@@ -21,7 +21,7 @@ and read it with `security find-generic-password -s grid-api-key -w`. The curren
 
 ## 3. JetBrains trial and the part the bonus prize depends on
 1. Open https://www.jetbrains.com/pycharm/download/ , download PyCharm, and activate with the trial code from the email (or start the free trial). Student licences are not valid.
-2. In PyCharm choose **File > Open** and select `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains.nosync`. Set the interpreter to `.venv` (Python 3.14) under **Settings > Project > Python Interpreter**.
+2. In PyCharm choose **File > Open** and select `/Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains.nosync`. Set the interpreter to `.venv` (Python 3.12 or newer) under **Settings > Project > Python Interpreter**.
 3. Run the shared configurations **Tests** and **Serve War Room** from the run dropdown. Set a breakpoint in `warroom/ingest.py` and debug `warroom build --limit 5` once. Optionally try **Junie** (JetBrains AI tool window) on one small refactor, and JetBrains Air (https://www.jetbrains.com/air/).
 4. Be honest: open `docs/AI_WORKFLOW_STORY.md` and `docs/DEVPOST_SUBMISSION.md`, find the `[OWNER: ...]` markers and replace them with exactly what you did (and delete what you did not). Judges rate the "Technological Implementation" criterion on JetBrains usage, so real PyCharm/Junie use matters. Commit the `.idea/` and `.junie/` folders (already included).
 

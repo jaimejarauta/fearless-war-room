@@ -716,3 +716,105 @@ def test_spending_a_reserve_early_is_explained(core, monkeypatch):
     out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
     assert out["next"]["action"] == "pick" and out["recommendations"]
     assert "reserve" in out["note"]
+
+
+NODE_UI = r"""
+const fs = require('fs'), vm = require('vm');
+const html = fs.readFileSync('web/index.html', 'utf8');
+const js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+const els = {}, saves = [];
+const el = s => els[s] || (els[s] = {value: 'x', options: [{value: 'x'}, {value: 'y'}], dataset: {}, classList: {add() {}, remove() {}}, textContent: '', innerHTML: '', click() {}});
+const META = {source: 'test', games: 1, first_date: 'a', last_date: 'b', teams: [{id: 'x', name: 'X', games: 1}, {id: 'y', name: 'Y', games: 1}],
+  draft_order: [], champions: [], roles: {}};
+const pending = [];
+const ctx = {URLSearchParams, document: {querySelector: el, querySelectorAll: () => []},
+  fetch: url => new Promise(res => { if (String(url).includes('/api/meta')) res({json: async () => META}); else pending.push({url: String(url), res}); }),
+  localStorage: {getItem: () => null, setItem: (k, v) => saves.push(v)}, location: {hash: ''}, confirm: () => ctx.answer};
+vm.createContext(ctx);
+vm.runInContext(js, ctx);
+const tick = () => new Promise(r => setTimeout(r, 5));
+const reply = (i, body) => pending[i].res({json: async () => body});
+const run = s => vm.runInContext(s, ctx);
+(async () => {
+  await tick(); await tick();
+  const out = {};
+  // late answers never overwrite a newer request: plan, then Scout
+  pending.length = 0;
+  el('#p_me').value = 'x'; el('#p_opp').value = 'y'; run('plan()');
+  el('#p_opp').value = 'x'; run('plan()');
+  reply(0, {}); await tick();
+  out.plan = el('#p_out').textContent;
+  pending.length = 0;
+  el('#s_n').value = '40'; run('scout()'); el('#s_n').value = '10'; run('scout()');
+  reply(1, {error: 'new'}); await tick(); reply(0, {error: 'old'}); await tick();
+  out.scout = el('#s_out').textContent;
+  // destructive controls
+  Object.assign(ctx, {answer: false});
+  run("ST.draft=[{action:'ban',side:'blue',champion:'A'}];ST.locked=['B'];ST.games=[20]");
+  el('#d_series').onclick(); out.cancelled = run('ST.draft.length+ST.locked.length+ST.games.length');
+  el('#d_me').value = 'red'; el('#d_me').onchange(); out.perspective = run('ST.draft.length+ST.locked.length');
+  ctx.answer = true; const before = saves.length;
+  el('#d_series').onclick(); out.confirmed = run('ST.draft.length+ST.locked.length+ST.games.length'); out.saved = saves.length > before;
+  console.log(JSON.stringify(out)); process.exit(0);
+})();
+"""
+
+
+def test_late_answers_and_destructive_controls_in_the_real_page_script():
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    out = json.loads(subprocess.run(["node", "-e", NODE_UI], capture_output=True, text=True, check=True).stdout)
+    assert out["plan"] == "Choose two different teams."  # an older plan answer must not replace the warning
+    assert out["scout"] == "new"  # the last Scout request wins
+    assert out["cancelled"] == 3  # cancelling New series keeps everything
+    assert out["perspective"] == 2  # changing "We are" keeps the draft and locks
+    assert out["confirmed"] == 0 and out["saved"]  # confirming clears and saves
+
+
+def _all_held(core, monkeypatch):
+    real = core.series_plan
+
+    def held(body):
+        plan = real(body)
+        for v in plan["roles"].values():
+            for o in v["options"]:
+                o["window"] = "hold"
+        plan["roles"]["top"]["options"] += [{"champion": c, "window": "hold"} for c in core.model.cidx]
+        return plan
+    monkeypatch.setattr(core, "series_plan", held)
+
+
+def test_no_reserve_notice_when_the_fallback_finds_nothing(core, monkeypatch):
+    from warroom import recommend as R
+    me, opp = _pair(core)
+    _all_held(core, monkeypatch)
+    monkeypatch.setattr(R, "recommend_picks", lambda *a, **k: [])
+    steps, _ = _draft_until_my_last_pick(core)
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
+    assert not out["recommendations"] and "reserve" not in (out["note"] or "")
+
+
+def test_role_conflict_and_reserve_notices_both_show(core, monkeypatch):
+    me, opp = _pair(core)
+    _all_held(core, monkeypatch)
+    steps, _ = _draft_until_my_last_pick(core)
+    mine = [s for s in steps if s["action"] == "pick" and s["side"] == "blue"]
+    for n, s in enumerate(mine[:2]):
+        s["role"], s["role_seq"] = "mid", n + 1
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
+    assert out["displaced"] and "same role" in out["note"] and "reserve" in out["note"]
+
+
+def test_shared_pycharm_serve_configuration_runs_the_module():
+    import xml.etree.ElementTree as ET
+    root = Path(__file__).resolve().parent.parent
+    o = {e.get("name"): e.get("value") for e in ET.parse(root / ".idea/runConfigurations/Serve_War_Room.xml").iter("option")}
+    # in module mode PyCharm runs `python -m SCRIPT_NAME PARAMETERS`
+    assert o["MODULE_MODE"] == "true" and o["SCRIPT_NAME"] == "warroom.cli" and o["PARAMETERS"] == "serve"
+
+
+def test_video_voice_and_captions_do_not_name_the_game():
+    root = Path(__file__).resolve().parent.parent / "docs" / "video"
+    for f in ("narration.py", "captions.srt"):
+        assert "League of Legends" not in (root / f).read_text(), f  # the video rule bans third-party trademarks

@@ -2,7 +2,7 @@
 """Record the real app (warroom serve on :8780, real cache) at 1920x1080: one webm per scene in build/shots, plus
 build/shots/<scene>.t0 = seconds of setup to cut from the start, and <scene>.json = element boxes ("rects", screen px) and
 event times ("marks", s after t0) that build.py zooms to. Brief, run-configuration and end cards are PNGs from cards.py.
-  uv run --with playwright python capture.py"""
+  uv run --no-project --with playwright python capture.py"""
 import json, time, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -36,7 +36,9 @@ def scene(br, name, fn, zoom):
 def scout(pg, mode):
     if mode == "setup": pg.select_option("#s_team", TL); pg.click("#s_go"); pg.wait_for_timeout(1500); return
     rect(pg, "h1", "header h1"); rect(pg, "prep", "#s_out .cols > div"); rect(pg, "rakan", "details.finding summary")  # first finding = Rakan, 9/40
-    pg.wait_for_timeout(20000)
+    pg.wait_for_timeout(17000)
+    pg.click("details.finding:has-text('Herald') summary"); pg.wait_for_timeout(400)   # the early-game finding: vision before the first Herald
+    rect(pg, "herald", "details.finding:has-text('Herald')"); pg.wait_for_timeout(15000)
 
 
 def plan(pg, mode):
@@ -50,18 +52,23 @@ def draft(pg, mode):
     if mode == "setup":
         pg.click("button[data-t=draft]"); pg.select_option("#d_blue", C9); pg.select_option("#d_red", TL); pg.select_option("#d_me", "blue"); pg.wait_for_timeout(2000); return
     def rec():
-        pg.click("tr.rc >> nth=0"); pg.wait_for_timeout(800)
+        pg.click("tr.rc >> nth=0"); pg.wait_for_function("() => !BUSY", timeout=15000); pg.wait_for_timeout(800)
     def opp(c):
         pg.evaluate("c => document.querySelector(`.champ[data-c='${c}']`).click()", c); pg.wait_for_timeout(550)  # in-page click: no scrolling
     def filler():
-        pg.evaluate("document.querySelector('.champ:not([disabled])').click()"); pg.wait_for_timeout(200)
+        n = pg.locator(".slot b").count()
+        pg.evaluate("document.querySelector('.champ:not([disabled])').click()"); pg.wait_for_function("() => !BUSY", timeout=15000)
+        assert pg.locator(".slot b").count() > n, "filler pick did not fill a slot"
     rect(pg, "order", "#order"); rect(pg, "odds", ".odds"); rect(pg, "recs", "#recs")
     pg.wait_for_timeout(500)
     rec(); opp("Varus"); rec(); opp("Cassiopeia")   # bans: ours from the ranked list, theirs typed in
     rec(); opp("Bard")
     rec(); opp("Renekton"); opp("Xayah"); rec(); rec()   # picks
     pg.select_option(".rsel >> nth=0", index=2); mark("role"); pg.wait_for_timeout(1000)  # set a role by hand
-    while pg.is_disabled('#d_next'): filler()   # the rest of the draft, fast
+    for _ in range(20):   # the rest of the draft, fast (at most one click per slot)
+        if not pg.is_disabled('#d_next'): break
+        filler()
+    assert not pg.is_disabled('#d_next'), "draft did not complete"
     pg.wait_for_timeout(900); mark("lock"); pg.click("#d_next"); pg.wait_for_timeout(1500)  # lock game, Fearless carries over
     rect(pg, "series", "#series"); pg.wait_for_timeout(3000)
 

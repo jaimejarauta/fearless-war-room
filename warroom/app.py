@@ -166,10 +166,11 @@ class Core:
                     recs = R.recommend_picks(self.records, self.model, my_team, used | held, open_roles=open_r)
                     if not recs and held:
                         recs = R.recommend_picks(self.records, self.model, my_team, used, open_roles=open_r)
-                        reserve_note = ("Only champions the series plan keeps for later games are left in this role, "
+                        if recs:
+                            reserve_note = ("Only champions the series plan keeps for later games are left in this role, "
                                         "so the advice spends one now. That gives up a reserve for the last games.")
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked), "pick_roles": pick_roles,
-                "first_selection": first, "note": note or reserve_note or ("Pick two different teams to get advice." if blue and blue == red else None),
+                "first_selection": first, "note": " ".join(n for n in (note, reserve_note) if n) or ("Pick two different teams to get advice." if blue and blue == red else None),
                 "displaced": displaced}
 
     def pool_health(self, body: dict) -> dict:
