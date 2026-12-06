@@ -818,3 +818,38 @@ def test_video_voice_and_captions_do_not_name_the_game():
     root = Path(__file__).resolve().parent.parent / "docs" / "video"
     for f in ("narration.py", "captions.srt"):
         assert "League of Legends" not in (root / f).read_text(), f  # the video rule bans third-party trademarks
+
+
+def test_warroom_http_file_requests_all_succeed(core):
+    """Every request in warroom.http runs against the real handler (synthetic team names swapped in)."""
+    import re
+    import threading
+    import urllib.parse
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from warroom.app import make_handler
+    text = (Path(__file__).resolve().parent.parent / "warroom.http").read_text()
+    names = {t["name"]: t["id"] for t in core.meta()["teams"]}
+    swap = {"Cloud9 Kia": next(iter(names)), "Karmine Corp": list(names)[1]}
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(core))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        variables = dict(re.findall(r"^@(\w+) = (.*)$", text, re.M))
+        variables["host"] = f"http://127.0.0.1:{srv.server_port}"
+        variables.update({k: swap.get(v, v) for k, v in variables.items() if k != "host"})
+        blocks = [b for b in text.split("\n###")[1:]]
+        assert len(blocks) == 6
+        for b in blocks:
+            for k, v in variables.items():
+                b = b.replace("{{" + k + "}}", v)
+            lines = b.strip().splitlines()[1:]
+            method, url = lines[0].split(" ", 1)
+            url = urllib.parse.quote(url, safe=":/?&=")
+            body = "\n".join(lines[3:]).encode() if method == "POST" else None
+            req = urllib.request.Request(url, data=body, method=method, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req) as r:
+                assert r.status == 200, b
+                assert isinstance(json.loads(r.read()), dict)
+    finally:
+        srv.shutdown()

@@ -99,7 +99,7 @@ The GRID data is licensed only for this hackathon: it is **never committed here*
 
 ## JetBrains tools
 
-Open the folder in PyCharm, set the project interpreter to a virtual environment where `pip install -e '.[dev]'` has run, and use the shared run configurations in `.idea/runConfigurations` (Tests; Serve War Room also needs the cache from `warroom build`), and `.junie/guidelines.md` briefs Junie. See [docs/AI_WORKFLOW_STORY.md](docs/AI_WORKFLOW_STORY.md) for exactly how each tool and AI agent was used.
+Open the folder in PyCharm, set the project interpreter to a virtual environment where `pip install -e '.[dev]'` has run, and use the shared run configurations in `.idea/runConfigurations` (Tests; Serve War Room also needs the cache from `warroom build`), `warroom.http` holds one-click requests for the PyCharm HTTP Client (start Serve War Room, then run them), and `.junie/guidelines.md` briefs Junie. See [docs/AI_WORKFLOW_STORY.md](docs/AI_WORKFLOW_STORY.md) for exactly how each tool and AI agent was used.
 
 ## Layout
 

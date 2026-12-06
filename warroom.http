@@ -1,0 +1,33 @@
+# PyCharm HTTP Client requests for the War Room server.
+# Start "Serve War Room" first (it listens on port 8780), then click the green arrow next to a request.
+
+@host = http://127.0.0.1:8780
+@me = Cloud9 Kia
+@opp = Karmine Corp
+
+### Teams, champions and data window
+GET {{host}}/api/meta
+
+### Scout the opponent (last 20 games)
+GET {{host}}/api/scout?team={{opp}}&my_team={{me}}&last_n=20
+
+### Series plan for a Fearless best-of-5
+POST {{host}}/api/plan
+Content-Type: application/json
+
+{"my_team": "{{me}}", "opp_team": "{{opp}}", "locked": []}
+
+### Draft board, empty draft: advice for the first ban
+POST {{host}}/api/draft
+Content-Type: application/json
+
+{"blue_team": "{{me}}", "red_team": "{{opp}}", "my_side": "blue", "draft": [], "locked": []}
+
+### Pool health of our team under Fearless
+POST {{host}}/api/pool
+Content-Type: application/json
+
+{"team": "{{me}}", "locked": []}
+
+### Backtest of the win model (can take a moment)
+GET {{host}}/api/backtest
