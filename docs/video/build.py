@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assemble out/fearless-war-room-demo.mp4 (+ .srt, poster.png) from build/shots (capture.py), build/cards (cards.py)
-and the Kokoro wavs in build/tts (tts.py), with a quiet music bed. Screen 1742x980 on top, caption box in the bottom 100 px.
+and the Kokoro wavs in build/tts (tts.py), voice only (no music, so no third-party audio). Screen 1742x980 on top, caption box in the bottom 100 px.
 Every screen piece is a slow zoom (zoompan) onto the line being spoken; see PIECES.
   uv run --no-project --with playwright python build.py"""
 import hashlib, json, subprocess, wave
@@ -100,18 +100,6 @@ for _, (_, _, bs) in tl.items():
         o = round(t0 * SR) * 2; pcm[o:o + len(d)] = d
 with wave.open(str(B / "voice.wav"), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(bytes(pcm))
 
-def with_music(voice, out, total, music):
-    """Quiet music bed under the voice; it ducks further while someone speaks. Track and licence in music/CREDITS.txt."""
-    import subprocess
-    f = ("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit[v][sc];"
-         "[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=-21dB,afade=t=in:d=2,afade=t=out:st=%.2f:d=3[m];"
-         "[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=500[d];"
-         "[v][d]amix=inputs=2:duration=longest:normalize=0" % max(total - 3, 0))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(voice), "-stream_loop", "-1", "-i", str(music),
-                    "-filter_complex", f, "-t", "%.3f" % total, str(out)], check=True)
-    return out
-
-
 # captions: one transparent PNG per sentence, overlaid in the band
 caps = [(a, b, c) for _, (_, _, bs) in tl.items() for a, b, c, _ in bs]
 with sync_playwright() as p:
@@ -126,7 +114,7 @@ chain, last = [], "0:v"
 for i, (a, b, _) in enumerate(caps):
     chain.append(f"[{last}][{i + 2}:v]overlay=enable='between(t,{a - 0.05:.3f},{b + 0.15:.3f})'[v{i}]"); last = f"v{i}"
 mp4 = OUT / "fearless-war-room-demo.mp4"
-sh("ffmpeg", "-y", "-loglevel", "error", "-i", B / "silent.mp4", "-i", with_music(B / "voice.wav", B / "voice_music.wav", total, HERE / "music" / "bed.mp3"), *ins, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "1:a",
+sh("ffmpeg", "-y", "-loglevel", "error", "-i", B / "silent.mp4", "-i", B / "voice.wav", *ins, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "1:a",
    "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-16:TP=-1.5:LRA=7", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart", mp4)
 ts = lambda x: f"{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x % 1 * 1000):03d}"
 (HERE / "captions.srt").write_text("\n".join(f"{i + 1}\n{ts(a)} --> {ts(b)}\n{c}\n" for i, (a, b, c) in enumerate(caps)))

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from warroom import scout as S
+
 from warroom.app import DRAFT_ORDER, SIDE, draft_order
 
 
@@ -640,3 +642,77 @@ def test_board_keeps_the_draft_on_perspective_change():
     html = open("web/index.html", encoding="utf-8").read()
     assert "$('#d_me').onchange=refresh" in html  # perspective change no longer clears the draft
     assert html.count("confirm(") >= 4 and "localStorage" in html  # destructive controls ask; reload restores
+    assert 'id="d_series"' in html  # a new series with the same teams has its own button
+
+
+NODE_RELOAD = r"""
+const fs = require('fs'), vm = require('vm');
+const html = fs.readFileSync('web/index.html', 'utf8');
+const js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+const el = () => ({value: 'x', options: [{value: 'x'}], dataset: {}, classList: {add() {}, remove() {}}});
+const saved = JSON.stringify({ST: {draft: JSON.parse(process.argv[1]), locked: [], games: []}, sel: ['x', 'x', 'x', 'x']});
+const ctx = {document: {querySelector: el, querySelectorAll: () => []}, fetch: () => new Promise(() => {}),
+  localStorage: {getItem: () => saved, setItem() {}}, location: {hash: ''}, confirm: () => true};
+vm.createContext(ctx);
+vm.runInContext(js, ctx);
+vm.runInContext('restore()', ctx);
+console.log(vm.runInContext('EDIT', ctx));
+"""
+
+
+def test_role_edit_after_reload_beats_an_older_saved_edit(core):
+    """Reload restores the saved role edits; the next edit must get a higher number than every saved one."""
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    me, opp = _pair(core)
+    steps, _ = _draft_until_my_last_pick(core)
+    mine = [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "blue"]
+    old, new = mine[0], mine[1]
+    saved = [{**s, "role": "mid", "role_seq": 7} if s["champion"] == old else s for s in steps]
+    edit = int(subprocess.run(["node", "-e", NODE_RELOAD, json.dumps(saved)], capture_output=True, text=True,
+                              check=True).stdout)
+    assert edit >= 7  # the counter is restored from the saved edits, not reset to 0
+    edited = [{**s, "role": "mid", "role_seq": edit + 1} if s["champion"] == new else s for s in saved]
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": edited, "locked": []})
+    assert out["pick_roles"][new] == "mid" and out["displaced"] == [old]
+
+
+def test_last_game_does_not_hold_reserves_back(core):
+    """Game 5 (40 locks): the plan says reserves are 'play now', so pick advice must not filter them out."""
+    me, opp = _pair(core)
+    champs = sorted(core.model.cidx)
+    locked = champs[:40]
+    plan = core.series_plan({"my_team": me, "opp_team": opp, "locked": locked, "played": 4})
+    assert plan["advice"]["keep"] is None
+    reserves = {o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold"}
+    assert reserves, "fixture needs a reserve"
+    order = draft_order("blue")
+    steps, used = [], set(locked)
+    pool = [c for c in champs if c not in locked and c not in reserves]
+    while order[len(steps)] != ("pick", "b"):
+        a, sd = order[len(steps)]
+        c = next(c for c in pool if c not in used)
+        used.add(c)
+        steps.append({"action": a, "side": SIDE[sd], "champion": c})
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": locked})
+    assert {r["champion"] for r in out["recommendations"]} & reserves
+
+
+def test_spending_a_reserve_early_is_explained(core, monkeypatch):
+    """Early game with the plan holding every option back: the board falls back to a reserve and says what that costs."""
+    me, opp = _pair(core)
+    real = core.series_plan
+
+    def all_held(body):
+        plan = real(body)
+        for v in plan["roles"].values():
+            for o in v["options"]:
+                o["window"] = "hold"
+        plan["roles"]["top"]["options"] += [{"champion": c, "window": "hold"} for c in core.model.cidx]  # no champion is free
+        return plan
+    monkeypatch.setattr(core, "series_plan", all_held)
+    steps, _ = _draft_until_my_last_pick(core)
+    out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
+    assert out["next"]["action"] == "pick" and out["recommendations"]
+    assert "reserve" in out["note"]

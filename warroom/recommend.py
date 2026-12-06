@@ -286,12 +286,10 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
                 f"In those games their jungler is near the pit 60 to 90 seconds before it in {fo['near_pit']} of {fo['readings']} games with a reading. "
                 "That is where he was then, not where he was heading.",
                 fo["readings"], f"Before first {label}: jungler near the pit {fo['near_pit']}/{fo['readings']}", "jungle")
-    g = {row["game"]: row for row in f["by_game"]}
-    m1 = f["game1_of_game3_series"]
-    if 3 in g and g[3]["games"] >= 5 and m1["n"] >= 5:
-        add("fearless", f"In Fearless game 3 they won {g[3]['win']['k']}/{g[3]['win']['n']}. In game 1 of those same "
-            f"{m1['n']} series they won {m1['k']}/{m1['n']}. A game 3 only exists if nobody swept, so this says little "
-            "about whether they get worse later in a series.",
-            g[3]["games"], f"Game 3: won {g[3]['win']['k']}/{g[3]['win']['n']}; game 1 of the same series: {m1['k']}/{m1['n']}",
-            "compare")
+    m1, m3 = f["game1_of_game3_series"], f["game3_of_game3_series"]
+    if m3["n"] >= 5:
+        add("fearless", f"In the {m3['n']} series that reached game 3 (both games recorded), they won game 3 in {m3['k']} and "
+            f"game 1 in {m1['k']}. Series that ended earlier are left out, so this says little about whether they "
+            "get worse later in a series.",
+            m3["n"], f"Same {m3['n']} series: game 3 won {m3['k']}, game 1 won {m1['k']}", "compare")
     return out

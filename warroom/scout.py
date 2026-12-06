@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from statistics import median
 
 from .fearless import detect_fearless, picks_of, series_index
-from .stats import rate, shrink
+from .stats import clean_name, rate, shrink
 
 ROLES = ("top", "jng", "mid", "bot", "sup")
 
@@ -15,7 +15,7 @@ def team_ids(records: list[dict]) -> dict[str, str]:
     out = {}
     for r in records:
         for s in ("blue", "red"):
-            out[r[s]["team_id"]] = r[s]["name"]
+            out[r[s]["team_id"]] = clean_name(r[s]["name"])
     return out
 
 
@@ -160,7 +160,7 @@ def fearless_profile(records, team_id) -> dict:
     idx = series_index(records)
     rows = defaultdict(lambda: {"games": 0, "wins": 0, "new_champs": 0, "picks": 0, "pick_counter": Counter()})
     n_series = 0
-    g1_in_g3 = [0, 0]  # game-1 record of the series that reached game 3: the fair comparison for game 3
+    g1_in_g3, g3_in_g3 = [0, 0], [0, 0]  # games 1 and 3 of the series with both recorded: the fair comparison for game 3
     for sid, gl in idx.items():
         if not detect_fearless(gl, min_games=2):  # 2-0 sweeps count too
             continue
@@ -171,8 +171,10 @@ def fearless_profile(records, team_id) -> dict:
         mine = {g["game_in_series"]: g for g in gl if team_id in (g["blue"]["team_id"], g["red"]["team_id"])}
         if 1 in mine and 3 in mine:
             g1 = mine[1]
+            g3 = mine[3]
             g1_in_g3[0] += g1["winner_side"] == ("blue" if g1["blue"]["team_id"] == team_id else "red")
-            g1_in_g3[1] += 1
+            g3_in_g3[0] += g3["winner_side"] == ("blue" if g3["blue"]["team_id"] == team_id else "red")
+            g1_in_g3[1] += 1; g3_in_g3[1] += 1
         for g in gl:
             s = "blue" if g["blue"]["team_id"] == team_id else "red" if g["red"]["team_id"] == team_id else None
             if not s:
@@ -192,7 +194,7 @@ def fearless_profile(records, team_id) -> dict:
                     "top_picks": [{"champion": c, "count": v} for c, v in r["pick_counter"].most_common(6)],
                     "distinct_picks": len(r["pick_counter"])})
     return {"fearless_series": n_series, "by_game": out, "includes_sweeps": True,
-            "game1_of_game3_series": rate(*g1_in_g3)}
+            "game1_of_game3_series": rate(*g1_in_g3), "game3_of_game3_series": rate(*g3_in_g3)}
 
 
 def macro(records, team_id, patch=None, last_n=None, side=None) -> dict:

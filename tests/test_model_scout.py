@@ -238,13 +238,14 @@ def test_fearless_insight_compares_game3_with_game1_of_the_same_series(core):
     ids = [t["id"] for t in core.meta()["teams"]]
     for t in ids:
         f = S.fearless_profile(core.records, t)
-        m1 = f["game1_of_game3_series"]
+        m1, m3 = f["game1_of_game3_series"], f["game3_of_game3_series"]
+        assert m1["n"] == m3["n"]  # both rates come from the same series (game 1 and game 3 both recorded)
         g3 = next((g for g in f["by_game"] if g["game"] == 3), None)
         if g3:
-            assert m1["n"] == g3["games"]  # matched: the same series
+            assert m3["n"] <= g3["games"]
         for i in R.insights(core.records, t):
             if i["kind"] == "fearless":
-                assert "same" in i["text"] and i["tag"] == "compare" and "worse for them" not in i["text"]
+                assert "both games recorded" in i["text"] and "ended earlier" in i["text"] and i["tag"] == "compare" and "worse for them" not in i["text"]
 
 
 def test_pick_advice_keeps_held_champions_for_later_games(core):
@@ -264,3 +265,12 @@ def test_pick_advice_keeps_held_champions_for_later_games(core):
     out = core.draft({"blue_team": me, "red_team": opp, "my_side": "blue", "draft": steps, "locked": []})
     assert out["next"]["action"] == "pick" and out["next"]["side"] == "blue"
     assert out["recommendations"] and not {r["champion"] for r in out["recommendations"]} & held
+
+
+def test_sponsor_suffix_is_not_shown_in_team_names():
+    from warroom.stats import clean_name
+    assert clean_name("Cloud9 Kia") == "Cloud9" and clean_name("Team Liquid Alienware") == "Team Liquid"
+    assert clean_name("Dplus KIA") == "Dplus"
+    assert clean_name("Kia Tigers") == "Kia Tigers" and clean_name("Cloud9") == "Cloud9"
+    games = [{**_draft_game("blue", ["Ahri"], ["Jinx"], n=1), "blue": {"team_id": "T", "name": "Cloud9 Kia"}, "red": {"team_id": "X", "name": "Team Liquid Alienware"}}]
+    assert S.team_ids(games) == {"T": "Cloud9", "X": "Team Liquid"}

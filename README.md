@@ -1,6 +1,6 @@
 # Fearless War Room
 
-Before a best-of-5, War Room tells a League of Legends coach what the opponent keeps repeating and which of our champions to play early and which to save for games 3 to 5, with the sample size on every line.
+Before a best-of-5, War Room tells a League of Legends coach what the opponent keeps repeating and which of our champions to play early and which to save for games 3 to 5, with the number of games behind each finding.
 
 Pre-series scouting and a Fearless draft planner for League of Legends coaches, built on the official GRID data (1,697 games from the LoL feeds, after rollbacks and invalid sessions are dropped, LCK/LEC/LTA/LCS 2025-26). Entry for the Cloud9 x JetBrains hackathon, category 2.
 
@@ -8,7 +8,7 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 
 ## What it answers
 
-- **Scout:** what does this opponent repeat? Picks, bans and first picks, split by side and by patch, with a 95% interval on the pick and ban rates and the sample count next to every finding (objective rates show their counts). First dragon, Herald, grubs, tower and Baron rates. Where their jungler is at 1:30, 2:30 and 3:15, and whether he was already near the pit a minute or so before their first big objective. Player pools by role. How their drafting changes in Fearless games 1 to 5 (2-0 sweeps included).
+- **Scout:** what does this opponent repeat? Picks, bans and first picks, split by side and by patch, with a 95% interval on the pick and ban rates and the sample count next to every finding (objective rates show their counts). First dragon, Herald, grubs, tower and Baron rates. Where their jungler is at 1:30, 2:30 and 3:15, and whether he was already near the pit a minute or so before their first big objective. Player pools by role. Their record and most-picked champions by Fearless game number (2-0 sweeps included; later games have fewer series), and game 3 against game 1 of the same series.
 - **Series plan:** which of our champions to spend early and which to hold for games 3 to 5. Inside each role, the champions the opponent picks or bans most often are marked contested: if they take one first, it is gone for us. A champion in our plan is never also suggested as a ban. One they rarely touch is the reserve. Each role also reports how many champions we have 2+ games on, and warns when a best-of-5 would force off-pool picks.
 - **Draft board:** the 20-step draft, a live win probability with the champions and team strength driving it, and ban or pick suggestions on our turns. Ban suggestions use the opponent's habits and our own record against each champion, so they differ by team. Locking a game removes its picks for the rest of the series, and the pool pinch shows how much of each opposing player's top five is already gone.
 - **Series brief:** `warroom brief <ours> <theirs>` prints the same findings as Markdown: what they repeat, objective timing and early jungle position, ban suggestions that fit our plan, and our champions by role as early, hold or contested. `--demo` briefs say they are synthetic.
@@ -22,7 +22,7 @@ Pre-series scouting and a Fearless draft planner for League of Legends coaches, 
 `warroom brief "Cloud9" "Team Liquid"` on the real data (excerpt, last 40 games of the opponent):
 
 ```
-- In Fearless game 3 they won 12/23. In game 1 of those same 23 series they won 14/23. A game 3 only exists if nobody swept, so this says little about whether they get worse later in a series.
+- In the 23 series that reached game 3 (both games recorded), they won game 3 in 12 and game 1 in 14. Series that ended earlier are left out, so this says little about whether they get worse later in a series.
 - Consider banning Ryze, Lee Sin, Ornn: they pick them often, they do well with them or we do badly against them, and we do not plan to play them.
 - Their jungler is most often on: own top side at 1:30 (10 of 21), own bot side at 2:30 (4 of 10), own top side at 3:15 (12 of 37). Counts are games with a position reading near that time.
 - In 19 games their first big objective was the dragon (median 7:48). In those games their jungler is near the pit 60 to 90 seconds before it in 6 of 13 games with a reading. That is where he was then, not where he was heading.

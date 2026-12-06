@@ -122,7 +122,7 @@ details.finding p{margin:4px 0 2px;color:var(--mute);font-size:12px}
     <label>Blue<select id="d_blue"></select></label><label>Red<select id="d_red"></select></label>
     <label>We are<select id="d_me"><option value="blue">blue</option><option value="red">red</option></select></label>
     <label>First selection<select id="d_first"><option value="blue">blue</option><option value="red">red</option></select></label>
-    <button class="btn quiet" id="d_swap">Swap sides</button><button class="btn quiet" id="d_noban">No ban</button><button class="btn quiet" id="d_undo">Undo</button><button class="btn quiet" id="d_reset">Reset game</button><button class="btn" id="d_next">Lock game, next</button>
+    <button class="btn quiet" id="d_swap">Swap sides</button><button class="btn quiet" id="d_noban">No ban</button><button class="btn quiet" id="d_undo">Undo</button><button class="btn quiet" id="d_reset">Reset game</button><button class="btn quiet" id="d_series">New series</button><button class="btn" id="d_next">Lock game, next</button>
   </div>
   <div class="strip" id="order"></div><div class="note" id="d_note"></div>
   <div class="cols">
@@ -166,6 +166,7 @@ async function init(){
   $('#d_q').oninput=renderChamps;
   $('#d_noban').onclick=()=>add(null);
   $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{if(ST.draft.length&&!confirm('Clear this game\'s picks and bans?'))return;ST.draft=[];refresh()};
+  $('#d_series').onclick=()=>{if(worth()&&!confirm('Start a new series? This clears the entered picks, bans and Fearless locks and cannot be undone.'))return;ST.draft=[];ST.locked=[];ST.games=[];EDIT=0;refresh()};
   $('#d_next').onclick=()=>{if(ST.draft.length<20||ST.games.length>=4)return;ST.locked=[...new Set([...ST.locked,...ST.draft.filter(s=>s.action=='pick').map(s=>s.champion)])];ST.games.push(ST.draft.length);ST.draft=[];refresh()};
   refresh();
   const t=location.hash.slice(1),tb=document.querySelector(`#nav button[data-t="${t}"]`);if(tb)tb.click();
@@ -187,9 +188,9 @@ async function scout(){
     <div class="stat"><b>${d.wins}-${d.games-d.wins}</b><span>record in window</span></div>
     <div class="stat"><b>${el??'-'}</b><span>Elo</span></div>
     <div class="stat"><b>${f.fearless_series}</b><span>Fearless series seen, all history</span></div></div>
-   <div class="cols"><div><div class="panel"><h2>What to prepare for <span class="note">(window and side filter above)</span></h2>${r.insights.map(i=>`<details class="finding ${i.kind}"><summary><b>${esc(i.head)}</b><span class="tag">${esc(i.tag)}</span><small>n=${i.n}</small></summary><p>${esc(i.text)}</p></details>`).join('')||'<div class="empty">Not enough games for a reliable pattern.</div>'}
+   <div class="cols"><div><div class="panel"><h2>What to prepare for <span class="note">(window and side filter above; the Fearless line uses all history)</span></h2>${r.insights.map(i=>`<details class="finding ${i.kind}"><summary><b>${esc(i.head)}</b><span class="tag">${esc(i.tag)}</span><small>n=${i.n}</small></summary><p>${esc(i.text)}</p></details>`).join('')||'<div class="empty">Not enough games for a reliable pattern.</div>'}
       <h3>By side (within their last ${$('#s_n').value||'all'} games on both sides, so fewer per side)</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
-      <h3>By patch</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
+      <h3>By patch (both sides, within their last ${$('#s_n').value||'all'} games)</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
     <div class="panel"><h2>First objectives</h2><div class="kpi">${kp('First blood',m.first_blood)}${kp('Dragon',m.first_dragon)}${kp('Herald',m.first_herald)}${kp('Grubs',m.first_grub)}${kp('Tower',m.first_tower)}${kp('Baron',m.first_baron)}</div>
      <h3>Drafting by Fearless game number (all history, 2-0 sweeps included; later games have fewer series)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks}</td><td>${list(g.top_picks.slice(0,3))}</td></tr>`).join('')}</table>
      <h3>Player pools</h3>${['top','jng','mid','bot','sup'].map(role=>d.pools[role].slice(0,1).map(p=>`<div style="margin:3px 0"><b>${role} ${esc(p.player)}</b> <span class="note">${p.games} games</span><br>${p.champions.slice(0,6).map(c=>`<span class="tag">${esc(c.champion)} ${c.wins}/${c.n}</span>`).join('')}</div>`).join('')).join('')}</div></div>
@@ -240,7 +241,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({ST:{draft:ST.draft,
 function restore(){ // a reload keeps the series: locked games and the draft in progress
   try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(!v)return;
    if(!SEL.every((i,k)=>[...$('#'+i).options].some(o=>o.value==v.sel[k])))return;
-   SEL.forEach((i,k)=>$('#'+i).value=v.sel[k]);Object.assign(ST,{draft:v.ST.draft||[],locked:v.ST.locked||[],games:v.ST.games||[]})}catch(e){}
+   SEL.forEach((i,k)=>$('#'+i).value=v.sel[k]);Object.assign(ST,{draft:v.ST.draft||[],locked:v.ST.locked||[],games:v.ST.games||[]});EDIT=Math.max(0,...ST.draft.map(s=>s.role_seq||0))}catch(e){}
 }
 async function refresh(){
   save();renderOrder();renderChamps();BUSY=true;const my=++REQ;

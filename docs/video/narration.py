@@ -16,7 +16,7 @@ NARR = {
     ],
     "scout": [
         P(f"Today that means a spreadsheet. This is {FW} War Room, built for the {C9} and {JB} hackathon, on official match data."),
-        P("Choose the opponent, and it shows what they repeat, and every line says how many games it rests on."),
+        P("Choose the opponent, and it shows what they repeat, with the number of games behind each finding."),
         P("Here, they picked [Rakan](/ɹɑkˈɑn/) in 9 of their last 40 games."),
     ],
     "plan": [
@@ -25,7 +25,7 @@ NARR = {
     ],
     "draft": [
         P("On the draft board, we click a ban or a pick."),
-        P("We set the role, each pick moves the win chance, and every choice updates the advice."),
+        P("We set the role, and each pick moves the win chance and updates the advice."),
         P("When a draft is complete, we lock it, and those champions are gone for the rest of the series."),
     ],
     "brief": [

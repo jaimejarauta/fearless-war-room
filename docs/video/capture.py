@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL, OUT = "http://127.0.0.1:8780", Path(__file__).parent / "build" / "shots"
-C9, TL = "47351", "47363"  # Cloud9 Kia, Team Liquid Alienware (ids from the cache)
+C9, TL = "47351", "47363"  # Cloud9, Team Liquid (ids from the cache; the app drops sponsor suffixes from team names)
 shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True)
 
 

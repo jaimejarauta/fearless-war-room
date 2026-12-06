@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from math import exp, log
 
 import numpy as np
+
+from .stats import clean_name
 from sklearn.linear_model import LogisticRegression
 
 ELO0, ELO_K = 1500.0, 24.0
@@ -168,7 +170,7 @@ class DraftModel:
         names = {}
         for r in records:
             for s in ("blue", "red"):
-                names[r[s]["team_id"]] = r[s]["name"]
+                names[r[s]["team_id"]] = clean_name(r[s]["name"])
         return cls(cidx, clf, elo, names, {i: c for c, i in cidx.items()})
 
     def predict(self, blue_team: str | None, red_team: str | None, blue_picks, red_picks) -> dict:

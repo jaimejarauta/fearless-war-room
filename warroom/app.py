@@ -129,7 +129,7 @@ class Core:
         pred = self.model.predict(blue, red, picks["blue"], picks["red"])
         step = len(steps)
         nxt = {"done": True}
-        recs = []
+        recs, reserve_note = [], None
         # our picked champions' roles: the user's own correction wins, then this team's history of the champion
         mine = [s for s in steps if s["action"] == "pick" and s["side"] == my_side]
         my_id = S.find_team(self.records, (blue if my_side == "blue" else red) or "")
@@ -159,12 +159,17 @@ class Core:
                     # the series plan holds some champions for later games: do not spend them now unless nothing else is left
                     plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked),
                                              "played": len(locked) // 10})
-                    held = {o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold"}
+                    # in the last game nothing is saved for later (the plan labels reserves "play now")
+                    held = {o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold"} \
+                        if plan["advice"]["keep"] else set()
                     open_r = {r for r in S.ROLES if r not in pick_roles.values()}
-                    recs = R.recommend_picks(self.records, self.model, my_team, used | held, open_roles=open_r) \
-                        or R.recommend_picks(self.records, self.model, my_team, used, open_roles=open_r)
+                    recs = R.recommend_picks(self.records, self.model, my_team, used | held, open_roles=open_r)
+                    if not recs and held:
+                        recs = R.recommend_picks(self.records, self.model, my_team, used, open_roles=open_r)
+                        reserve_note = ("Only champions the series plan keeps for later games are left in this role, "
+                                        "so the advice spends one now. That gives up a reserve for the last games.")
         return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked), "pick_roles": pick_roles,
-                "first_selection": first, "note": note or ("Pick two different teams to get advice." if blue and blue == red else None),
+                "first_selection": first, "note": note or reserve_note or ("Pick two different teams to get advice." if blue and blue == red else None),
                 "displaced": displaced}
 
     def pool_health(self, body: dict) -> dict:

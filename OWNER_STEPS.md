@@ -25,7 +25,7 @@ and read it with `security find-generic-password -s grid-api-key -w`. The curren
 3. Run the shared configurations **Tests** and **Serve War Room** from the run dropdown. Set a breakpoint in `warroom/ingest.py` and debug `warroom build --limit 5` once. Optionally try **Junie** (JetBrains AI tool window) on one small refactor, and JetBrains Air (https://www.jetbrains.com/air/).
 4. Be honest: open `docs/AI_WORKFLOW_STORY.md` and `docs/DEVPOST_SUBMISSION.md`, find the `[OWNER: ...]` markers and replace them with exactly what you did (and delete what you did not). Judges rate the "Technological Implementation" criterion on JetBrains usage, so real PyCharm/Junie use matters. Commit the `.idea/` and `.junie/` folders (already included).
 
-## 3b. Optional 15 s in the video: `warroom brief "Cloud9" "Team Liquid"` in the terminal shows the one-page output a coach would paste to the players.
+## 3b. Optional 15 s in the video: `warroom brief "Cloud9" "Team Liquid"` in the terminal shows the printable brief a coach would paste to the players.
 
 ## 4. Rebuild and smoke test (optional, ~2 min)
 ```bash
@@ -34,16 +34,16 @@ source .venv/bin/activate && warroom build --data ~/stl-data-grid && warroom ser
 ```
 
 ## 5. Publish the repo
-If the repo is not yet public on GitHub, push and make it public (MIT licence is already in the repo; check the About box shows "MIT license" afterwards). First check no data is tracked, then push to the existing `origin`; only run `gh repo create` if the GitHub repo does not exist:
+The repo already has an `origin`. Check no data is tracked, push, then make the GitHub repo public (MIT licence is already in the repo; check the About box shows "MIT license" afterwards, and open the repo signed out):
 ```bash
-cd /Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains
+cd /Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains.nosync
 git ls-files | grep -Ei '\.(zst|jsonl|parquet|sqlite|duckdb|csv)$' ; echo "(must print nothing above)"
-gh repo create fearless-war-room --public --source /Users/jaimejarauta/Desktop/Others/Kaggle/cloud9-jetbrains.nosync --push
+git push origin main
 ```
-Use a repo name you like in place of `fearless-war-room`. If `gh` is not logged in, run `gh auth login` first.
+If `gh` is not logged in, run `gh auth login` first.
 
 ## 6. Record the demo video (under 3:00)
-1. The demo video is built from the repo: follow the rebuild steps in `docs/VIDEO_SCRIPT.md` (about 1:30). Before uploading, settle two things against https://cloud9.devpost.com/rules: the cut has a CC BY music bed (credit it in the YouTube description, or drop it) and it shows sponsor suffixes in team names (Kia, Alienware); the lowest-risk cut drops the music and masks those suffixes.
+1. The demo video is built from the repo: follow the rebuild steps in `docs/VIDEO_SCRIPT.md` (about 1:30). The cut has no music and the app drops sponsor suffixes (Kia, Alienware) from team names. Watch it once for anything else third-party before uploading.
 2. Do not show raw GRID files on screen.
 3. Go to https://studio.youtube.com , click **Create > Upload videos**, pick the file, set visibility to **Public**, and copy the link.
 
