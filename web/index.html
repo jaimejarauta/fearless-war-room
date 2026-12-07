@@ -122,7 +122,7 @@ details.finding p{margin:4px 0 2px;color:var(--mute);font-size:12px}
     <label>Blue<select id="d_blue"></select></label><label>Red<select id="d_red"></select></label>
     <label>We are<select id="d_me"><option value="blue">blue</option><option value="red">red</option></select></label>
     <label>First selection<select id="d_first"><option value="blue">blue</option><option value="red">red</option></select></label>
-    <button class="btn quiet" id="d_swap">Swap sides</button><button class="btn quiet" id="d_noban">No ban</button><button class="btn quiet" id="d_undo">Undo</button><button class="btn quiet" id="d_reset">Reset game</button><button class="btn quiet" id="d_series">New series</button><button class="btn" id="d_next">Lock game, next</button>
+    <button class="btn quiet" id="d_swap">Swap sides</button><button class="btn quiet" id="d_noban">No ban</button><button class="btn quiet" id="d_undo">Undo</button><button class="btn quiet" id="d_reset">Reset game</button><button class="btn quiet" id="d_series">New series</button><label>Load a played series<select id="d_load"><option value="">Choose a game</option></select></label><button class="btn" id="d_next">Lock game, next</button>
   </div>
   <div class="strip" id="order"></div><div class="note" id="d_note"></div>
   <div class="cols">
@@ -167,6 +167,11 @@ async function init(){
   $('#d_noban').onclick=()=>add(null);
   $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{if(ST.draft.length&&!confirm('Clear this game\'s picks and bans?'))return;ST.draft=[];refresh()};
   $('#d_series').onclick=()=>{if(worth()&&!confirm('Start a new series? This clears the entered picks, bans and Fearless locks and cannot be undone.'))return;ST.draft=[];ST.locked=[];ST.games=[];EDIT=0;refresh()};
+  const STARTS=await api('/api/series').catch(()=>[]); // real Fearless series, opened at game 3 or later with the earlier picks locked
+  $('#d_load').insertAdjacentHTML('beforeend',STARTS.map((x,i)=>`<option value="${i}">${esc(x.blue_name)} vs ${esc(x.red_name)}, game ${x.game} (${x.locked.length} locked)</option>`).join(''));
+  $('#d_load').onchange=e=>{const x=STARTS[e.target.value];e.target.value='';if(!x||(worth()&&!confirm('Load this series? This clears the entered picks, bans and Fearless locks and cannot be undone.')))return;
+    $('#d_blue').value=x.blue;$('#d_red').value=x.red;['d_blue','d_red'].forEach(i=>$('#'+i).dataset.v=$('#'+i).value);
+    const c9=/Cloud9/.test(x.red_name)?'red':'blue';$('#d_me').value=c9;ST.draft=[];ST.locked=x.locked;ST.games=Array(x.game-1).fill(20);EDIT=0;refresh()};
   $('#d_next').onclick=()=>{if(ST.draft.length<20||ST.games.length>=4)return;ST.locked=[...new Set([...ST.locked,...ST.draft.filter(s=>s.action=='pick').map(s=>s.champion)])];ST.games.push(ST.draft.length);ST.draft=[];refresh()};
   refresh();
   const t=location.hash.slice(1),tb=document.querySelector(`#nav button[data-t="${t}"]`);if(tb)tb.click();

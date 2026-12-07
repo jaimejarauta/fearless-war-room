@@ -853,3 +853,37 @@ def test_warroom_http_file_requests_all_succeed(core):
                 assert isinstance(json.loads(r.read()), dict)
     finally:
         srv.shutdown()
+
+
+# ---- played-series loader ----
+def test_series_list_opens_at_game_three_with_earlier_picks_locked(records, core):
+    from warroom.fearless import picks_of, series_index
+    starts = core.series_list()
+    assert starts and all(x["game"] >= 3 for x in starts)
+    ix = series_index(records)
+    for x in starts[:10]:
+        g = ix[x["series_id"]]
+        assert x["locked"] == [c for r in g[:x["game"] - 1] for c in picks_of(r)]
+        assert len(x["locked"]) == 10 * (x["game"] - 1) and len(set(x["locked"])) == len(x["locked"])
+        assert (x["blue"], x["red"]) == (g[x["game"] - 1]["blue"]["team_id"], g[x["game"] - 1]["red"]["team_id"])
+        # the board accepts these locks as they are
+        out = core.draft({"blue_team": x["blue"], "red_team": x["red"], "my_side": "blue", "draft": [], "locked": x["locked"]})
+        assert out["next"]["action"] == "ban"
+
+
+def test_series_endpoint_and_board_selector(core):
+    import threading
+    from http.client import HTTPConnection
+    from http.server import ThreadingHTTPServer
+    from warroom.app import make_handler
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(core))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = HTTPConnection("127.0.0.1", srv.server_port)
+        c.request("GET", "/api/series")
+        got = json.loads(c.getresponse().read())
+    finally:
+        srv.shutdown()
+    assert got == core.series_list()
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert 'id="d_load"' in html and "ST.games=Array(x.game-1).fill(20)" in html

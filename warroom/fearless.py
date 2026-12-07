@@ -70,3 +70,21 @@ class FearlessSeries:
             out[role] = {"top5": top, "locked": gone, "remaining": left,
                          "pinch": len(gone) / max(1, len(top))}
         return out
+
+
+def series_starts(records: list[dict], limit: int = 30) -> list[dict]:
+    """Played Fearless series (3+ games) as board start points, newest first.
+
+    One entry per game from 3 on: the two teams of that game and the champions picked in the
+    games before it, so the draft board can open at that game with the locks already set."""
+    series = [g for g in series_index(records).values() if detect_fearless(g)]
+    series.sort(key=lambda g: g[0]["date"], reverse=True)
+    out = []
+    for g in series[:limit]:
+        locked: list[str] = []
+        for i, r in enumerate(g):
+            if i >= 2:
+                out.append({"series_id": r["series_id"], "game": i + 1, "blue": r["blue"]["team_id"],
+                            "red": r["red"]["team_id"], "locked": list(locked)})
+            locked += picks_of(r)
+    return out

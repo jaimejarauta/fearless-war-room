@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from . import model as M
 from . import recommend as R
 from . import scout as S
-from .fearless import FearlessSeries
+from .fearless import FearlessSeries, series_starts
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 
@@ -67,6 +67,11 @@ class Core:
                 "fearless": S.fearless_profile(self.records, tid),  # always both sides: series-level
                 "tendencies": S.tendencies(self.records, tid, last_n=last_n),
                 "insights": R.insights(self.records, tid, my_team, last_n, side=side, ours=ours)}
+
+    def series_list(self) -> list[dict]:
+        """Real Fearless series the board can open at game 3, 4 or 5, with the locks of the games before."""
+        names = S.team_ids(self.records)
+        return [{**x, "blue_name": names[x["blue"]], "red_name": names[x["red"]]} for x in series_starts(self.records)]
 
     def series_plan(self, body: dict) -> dict:
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
@@ -206,6 +211,8 @@ def make_handler(core: Core):
                 if u.path == "/api/scout":
                     ln = int(q["last_n"]) if q.get("last_n") else None
                     return self._json(core.scout(q["team"], ln, q.get("side") or None, q.get("my_team")))
+                if u.path == "/api/series":
+                    return self._json(core.series_list())
                 if u.path == "/api/backtest":
                     return self._json(core.backtest())
                 if u.path in ("/", "/index.html"):

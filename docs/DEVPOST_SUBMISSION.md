@@ -11,7 +11,7 @@ Against Team Liquid, Fearless War Room shows that they picked Rakan in about one
 
 - **Scout:** what the opponent repeats, each finding with the number of games behind it. It also covers first-objective timing, where their jungler is early in the game, player pools by role, and how their most-picked champions and variety change by Fearless game number (counts only: later games have fewer series, so read them as a sketch, not a trend).
 - **Series plan:** for a best-of-5, which champions to spend early because the opponent contests them, and which to hold for games 3 to 5. Flags roles where our pool is too shallow for five games.
-- **Draft board:** the 20-step draft, a live win probability with its drivers, ban suggestions that use our own record against each champion, pick suggestions that use our results on the champion, and a Fearless tracker that locks picks across games.
+- **Draft board:** the 20-step draft, a live win probability with its drivers, ban suggestions that use our own record against each champion, pick suggestions that use our results on the champion, and a Fearless tracker that locks picks across games. One menu opens the board at game 3, 4 or 5 of a played series with the earlier picks already locked.
 - **Series brief:** `warroom brief --html` writes a printable, offline page for the players: the opponent's repeated picks with intervals, and our champions by role as early, hold or contested.
 - **Model check:** on later matches, adding the draft did not clearly improve predictions over team strength alone, and the tool says so. The numbers are in the README.
 
