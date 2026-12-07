@@ -2,6 +2,8 @@
 
 Before a best-of-5, War Room tells a League of Legends coach what the opponent keeps repeating and which of our champions to play early and which to save for games 3 to 5, with the number of games behind each finding.
 
+Example, Team Liquid's last 40 games: they won all 6 games where they picked Naafiri, and took the first Herald in 29 of 39 games (74%) but the first Void Grubs in 15 of 40 (38%). Small samples, so read them as leads, not rules.
+
 Pre-series scouting and a Fearless draft planner for League of Legends coaches, built on the official GRID data (1,697 games from the LoL feeds, after rollbacks and invalid sessions are dropped, LCK/LEC/LTA/LCS 2025-26). Entry for the Cloud9 x JetBrains hackathon, category 2.
 
 ![Scout screen on synthetic demo data](docs/img/scout.png)

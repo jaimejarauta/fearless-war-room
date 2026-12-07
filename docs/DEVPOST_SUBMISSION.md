@@ -7,7 +7,7 @@
 **Tagline:** Before a best-of-5: what the opponent repeats, and which of our champions to play early and which to save.
 
 ## Text description (features and functionality)
-Against Team Liquid, Fearless War Room shows that they picked Rakan in about one of every five recent games, and it splits our champions into those to play early and those to save for the last games. It turns the official GRID League of Legends feeds (LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
+Against Team Liquid, in their last 40 games, Fearless War Room shows that they won all 6 games where they picked Naafiri, and that they took the first Herald in 29 of 39 games (74%) but the first Void Grubs in only 15 of 40 (38%). It also splits our champions into those to play early and those to save for the last games. It turns the official GRID League of Legends feeds (LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
 
 - **Scout:** what the opponent repeats, each finding with the number of games behind it. It also covers first-objective timing, where their jungler is early in the game, player pools by role, and how their most-picked champions and variety change by Fearless game number (counts only: later games have fewer series, so read them as a sketch, not a trend).
 - **Series plan:** for a best-of-5, which champions to spend early because the opponent contests them, and which to hold for games 3 to 5. Flags roles where our pool is too shallow for five games.
