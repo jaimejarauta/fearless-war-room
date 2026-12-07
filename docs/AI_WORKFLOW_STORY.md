@@ -1,6 +1,6 @@
 # AI-powered workflow story: how Fearless War Room was built
 
-Honest summary: this was a one-person project orchestrating several AI agents. The JetBrains usage below was confirmed by the owner.
+Honest summary: this was a one-person project orchestrating several AI agents. PyCharm use below was confirmed by the owner. Junie is only configured, not yet used.
 
 ## Division of labour
 | Tool | Role | Evidence |
@@ -8,7 +8,7 @@ Honest summary: this was a one-person project orchestrating several AI agents. T
 | **Main AI coding assistant** | Read the rules and data docs, drafted the architecture, wrote the ingest, model, scouting, server and UI code and the tests, ran the data end to end and fixed bugs it found | git history, `docs/RULES.md`, `docs/DATA.md` |
 | **Gemini** (free tier, via the Antigravity CLI, "plan" mode, no tools) | Acted as a judge panel: scored three candidate ideas against the five criteria and named the biggest risk of each. Its feedback picked the LoL category and added the macro context, empirical-Bayes shrinkage and honest backtest features | `docs/IDEA.md` has the verdict verbatim |
 | **Codex** (read-only) | Independent code review for bugs and rule compliance before the first commit | findings and fixes listed below |
-| **PyCharm / Junie** | Developed and ran in PyCharm with the shared Tests and Serve War Room configurations; pytest runner for each change, debugger on the feed ingest. Junie is set up with the rules in `.junie/guidelines.md`; the one task it did is still to be filled in by the owner. | `.idea/runConfigurations`, `.junie/guidelines.md`, `warroom.http` |
+| **PyCharm / Junie** | Developed and ran in PyCharm with the shared Tests and Serve War Room configurations; pytest runner for changes. Junie is set up with the rules in `.junie/guidelines.md`; no Junie task has been run yet (planned). | `.idea/runConfigurations`, `.junie/guidelines.md`, `warroom.http` |
 
 ## Problems the agents hit, and how they were solved
 1. **The data download.** A full `git clone` of the 1.4 GB starter repo crawled at about 1 MB/s. The agent killed it and fetched only the 745 LoL feeds and `meta/` tables in parallel with curl (8 minutes), because the Val data is not needed for this category.
@@ -29,5 +29,4 @@ Codex (read-only sandbox) returned 15 findings. Verified and fixed:
 - Baseline Elo model was not tuned like the draft model, inflating the headline gain (the gain shrank to within noise): fixed and re-reported.
 - Backtest scored completed drafts while the product shows partial drafts: added log loss by number of picks revealed, and corrected the script (bans are not inputs).
 - 26 games with incomplete ban records inflated ban-rate denominators; negative-score ban suggestions shown as gains; scout side filter only applied to part of the page; "Lock game" allowed on partial drafts; stale recommendations could add duplicates; quotes not escaped in HTML attributes; the data-licence test missed CSV extracts and ignored git failures; the role-assignment test was too weak. All fixed or strengthened.
-- Items about missing repo/video links and unverified JetBrains usage are owner tasks and are tracked in `OWNER_STEPS.md`.
 Codex confirmed no Riot artwork and no data files in the staged tree, and that Elo is updated only after a game is scored.
