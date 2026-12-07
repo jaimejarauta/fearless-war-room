@@ -32,6 +32,8 @@ def find_team(records: list[dict], query: str) -> str | None:
 
 
 def team_games(records, team_id, patch=None, last_n=None, side=None, since=None):
+    if last_n is not None and last_n < 1:
+        raise ValueError("last_n must be at least 1")
     out = []
     for r in records:
         for s in ("blue", "red"):

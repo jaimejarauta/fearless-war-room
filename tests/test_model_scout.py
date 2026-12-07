@@ -274,3 +274,10 @@ def test_sponsor_suffix_is_not_shown_in_team_names():
     assert clean_name("Kia Tigers") == "Kia Tigers" and clean_name("Cloud9") == "Cloud9"
     games = [{**_draft_game("blue", ["Ahri"], ["Jinx"], n=1), "blue": {"team_id": "T", "name": "Cloud9 Kia"}, "red": {"team_id": "X", "name": "Team Liquid Alienware"}}]
     assert S.team_ids(games) == {"T": "Cloud9", "X": "Team Liquid"}
+
+
+def test_last_n_below_one_is_rejected(records):
+    tid = records[0]["blue"]["team_id"]
+    for bad in (0, -5):
+        with pytest.raises(ValueError):
+            S.team_games(records, tid, last_n=bad)

@@ -128,7 +128,7 @@ details.finding p{margin:4px 0 2px;color:var(--mute);font-size:12px}
   <div class="cols">
     <div class="panel"><h2>Win probability</h2>
       <div class="odds"><div class="b" id="g_b">Blue 50%</div><div class="r" id="g_r">Red 50%</div></div>
-      <h3>What moves it (logit units)</h3><div id="drv"></div>
+      <h3>What moves it (logit units)</h3><div class="note">Mostly team strength and side. The backtest shows the draft terms add no reliable signal, so read the champion rows as small, noisy adjustments.</div><div id="drv"></div>
       <h3>Series</h3><div id="series"></div></div>
     <div class="panel"><h2 id="rec_title">Recommendations</h2><div id="recs" class="empty">Pick two teams.</div>
       <h3>Opponent pool pinch</h3><div id="pool" class="note"></div></div>
@@ -267,9 +267,9 @@ async function refresh(){
    $('#recs').className='';
    const ban=n.action=='ban';
    $('#recs').innerHTML=!r.recommendations.length?'<div class="empty">'+(mine?'No candidates left for this team in the open roles.':'Waiting for the opponent. Click a champion to record their choice.')+'</div>':
-   `<table class="rt"><tr><th>Champion</th><th class="n">${ban?'Opp picks':'Our picks'}</th><th class="n">${ban?'Opp W-L':'Our W-L'}</th>${ban?'<th class="n">Us vs it</th>':''}<th class="n">Model</th><th class="n">${ban?'Est. gain':'Score'}</th></tr>`+r.recommendations.map(x=>{
+   `<table class="rt"><tr><th>Champion</th><th class="n">${ban?'Opp picks':'Our picks'}</th><th class="n">${ban?'Opp W-L':'Our W-L'}</th>${ban?'<th class="n">Us vs it</th>':''}<th class="n" title="draft-model champion term; backtest shows it is noise">Model (noisy)</th><th class="n">${ban?'Rank score (heuristic)':'Score'}</th></tr>`+r.recommendations.map(x=>{
      const k=ban?x.opp_games:x.my_games,w=Math.round((ban?x.opp_win_rate:x.my_win_rate)*k);
-     return `<tr class="rc" data-c="${esc(x.champion)}" title="${esc(x.why)}"><td><b>${esc(x.champion)}</b> <small>${esc(x.role||'')}</small></td><td class="n">${k}/${ban?x.opp_sample:x.my_sample}</td><td class="n">${w}-${k-w}</td>${ban?`<td class="n ${x.my_faced?(x.my_threat>0?'neg':'pos'):'dim'}">${x.my_faced?(x.my_threat>0?'weaker':'stronger')+' ('+x.my_faced+')':'-'}</td>`:''}<td class="n">${x.model_strength>=0?'+':''}${x.model_strength.toFixed(2)}</td><td class="n pos" title="heuristic estimate, not a calibrated probability">${ban?'+'+x.win_prob_gain_pp.toFixed(1)+' pp':x.score.toFixed(2)}</td></tr>`}).join('')+'</table>';
+     return `<tr class="rc" data-c="${esc(x.champion)}" title="${esc(x.why)}"><td><b>${esc(x.champion)}</b> <small>${esc(x.role||'')}</small></td><td class="n">${k}/${ban?x.opp_sample:x.my_sample}</td><td class="n">${w}-${k-w}</td>${ban?`<td class="n ${x.my_faced?(x.my_threat>0?'neg':'pos'):'dim'}">${x.my_faced?(x.my_threat>0?'weaker':'stronger')+' ('+x.my_faced+')':'-'}</td>`:''}<td class="n">${x.model_strength>=0?'+':''}${x.model_strength.toFixed(2)}</td><td class="n pos" title="heuristic ranking score, not a win-probability gain">${ban?x.expected_logit_gain.toFixed(2):x.score.toFixed(2)}</td></tr>`}).join('')+'</table>';
    document.querySelectorAll('tr.rc').forEach(e=>e.onclick=()=>add(e.dataset.c))}
   const opp=$('#d_me').value=='blue'?$('#d_red').value:$('#d_blue').value;
   const h=await api('/api/pool',{team:opp,locked:ST.locked});if(my!=REQ)return;
