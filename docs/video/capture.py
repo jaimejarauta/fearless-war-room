@@ -15,27 +15,28 @@ shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True)
 M = {}
 
 
-def rect(pg, key, sel):  # box of a real element in screen px, so build.py can zoom to the line being spoken
-    b = pg.locator(sel).first.bounding_box(); M["rects"][key] = [b["x"], b["y"], b["width"], b["height"]]
+def rect(pg, key, sel):  # box of a real element in screen px, so build.py can zoom to it and point a callout at it
+    el = pg.locator(sel).first; b = el.bounding_box(); M["rects"][key] = [b["x"], b["y"], b["width"], b["height"]]
+    M["texts"][key] = el.inner_text()  # build.py checks each callout against the text really on screen
 
 
 def mark(key): M["marks"][key] = time.time() - M["start"]
 
 
 def scene(br, name, fn, zoom):
-    M.clear(); M.update(rects={}, marks={})
+    M.clear(); M.update(rects={}, marks={}, texts={})
     ctx = br.new_context(viewport={"width": 1920, "height": 1080}, record_video_dir=str(OUT / name), record_video_size={"width": 1920, "height": 1080})
     pg = ctx.new_page(); start = time.time(); pg.goto(URL); pg.wait_for_timeout(1500); pg.evaluate(f"document.body.style.zoom={zoom}"); M["start"] = start
     pre = fn(pg, "setup")  # setup is cut from the video
     t0 = time.time() - start; pg.wait_for_timeout(300); fn(pg, "show")
     pg.wait_for_timeout(1200); vid = pg.video; ctx.close()
     shutil.move(vid.path(), OUT / f"{name}.webm"); shutil.rmtree(OUT / name); (OUT / f"{name}.t0").write_text(f"{t0:.2f}")
-    (OUT / f"{name}.json").write_text(json.dumps({"rects": M["rects"], "marks": {k: v - t0 for k, v in M["marks"].items()}}))
+    (OUT / f"{name}.json").write_text(json.dumps({"rects": M["rects"], "texts": M["texts"], "marks": {k: v - t0 for k, v in M["marks"].items()}}))
 
 
 def scout(pg, mode):
     if mode == "setup": pg.select_option("#s_team", TL); pg.click("#s_go"); pg.wait_for_timeout(1500); return
-    rect(pg, "h1", "header h1"); rect(pg, "prep", "#s_out .cols > div"); rect(pg, "rakan", "details.finding summary")  # first finding = Rakan, 9/40
+    rect(pg, "h1", "header h1"); rect(pg, "prep", "#s_out .cols > div"); rect(pg, "rakan", "details.finding summary"); rect(pg, "rakan_b", "details.finding summary b")  # first finding = Rakan, 9/40
     pg.wait_for_timeout(17000)
     pg.click("details.finding:has-text('Herald') summary"); pg.wait_for_timeout(400)   # the early-game finding: vision before the first Herald
     rect(pg, "herald", "details.finding:has-text('Herald')"); pg.wait_for_timeout(15000)
@@ -43,7 +44,8 @@ def scout(pg, mode):
 
 def plan(pg, mode):
     if mode == "setup": pg.click("button[data-t=plan]"); pg.select_option("#p_me", C9); pg.select_option("#p_opp", TL); pg.click("#p_go"); pg.wait_for_timeout(3500); pg.evaluate("window.scrollTo(0, 480)"); pg.wait_for_timeout(300); return
-    rect(pg, "table", "#p_out table"); pg.wait_for_timeout(9500)
+    rect(pg, "table", "#p_out table"); rect(pg, "early", "#p_out tr.row >> nth=0 >> .call"); rect(pg, "contest", "#p_out tr.row >> nth=0 >> td.n >> nth=0")
+    pg.wait_for_timeout(9500)
     pg.click("tr.row >> nth=0"); pg.wait_for_timeout(500); rect(pg, "why", "#p_out tr.row >> nth=0 >> xpath=following-sibling::tr[1]")
     pg.wait_for_timeout(5500)
 
@@ -64,7 +66,7 @@ def draft(pg, mode):
     rec(); opp("Varus"); rec(); opp("Cassiopeia")   # bans: ours from the ranked list, theirs typed in
     rec(); opp("Bard")
     rec(); opp("Renekton"); opp("Xayah"); rec(); rec()   # picks
-    pg.select_option(".rsel >> nth=0", index=2); mark("role"); pg.wait_for_timeout(1000)  # set a role by hand
+    pg.select_option(".rsel >> nth=0", index=2); mark("role"); rect(pg, "role", ".rsel >> nth=0"); pg.wait_for_timeout(1000)  # set a role by hand
     for _ in range(20):   # the rest of the draft, fast (at most one click per slot)
         if not pg.is_disabled('#d_next'): break
         filler()
@@ -76,12 +78,11 @@ def draft(pg, mode):
 def model(pg, mode):
     if mode == "setup":
         pg.click("button[data-t=model]"); pg.wait_for_timeout(2500)
-        # blank room under the page so the closing sentence can sit high in the frame, with the table scrolled out of view
-        pg.evaluate("document.body.style.paddingBottom='900px'; const e=document.querySelector('.tab.on p.note:last-of-type'); window.scrollBy(0, e.getBoundingClientRect().top-330)"); pg.wait_for_timeout(500); return
-    rect(pg, "sent", ".tab.on p.note:last-of-type"); pg.wait_for_timeout(9000)
+        pg.evaluate("window.scrollTo(0, 0)"); pg.wait_for_timeout(500); return   # the question and its plain answer, at the top of the tab
+    rect(pg, "sent", "#m_out > p"); pg.wait_for_timeout(9000)
 
 
 with sync_playwright() as p:
     br = p.chromium.launch()
-    for n, f, z in (("scout", scout, 1.8), ("plan", plan, 2.4), ("draft", draft, 2.0), ("model", model, 5.5)): scene(br, n, f, z); print("recorded", n, flush=True)
+    for n, f, z in (("scout", scout, 1.8), ("plan", plan, 2.4), ("draft", draft, 1.85), ("model", model, 3.2)): scene(br, n, f, z); print("recorded", n, flush=True)
     br.close()

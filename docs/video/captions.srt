@@ -3,65 +3,77 @@
 Before a best-of-five, a coach has to guess what the other team will pick and ban.
 
 2
-00:00:06,833 --> 00:00:14,850
-Today that means a spreadsheet. This is Fearless War Room, built for the Cloud9 and JetBrains hackathon, on official match data.
+00:00:05,632 --> 00:00:07,486
+Today that often means a spreadsheet.
 
 3
-00:00:15,350 --> 00:00:20,729
-Choose the opponent, and it shows what they repeat, with the number of games behind each finding.
+00:00:09,199 --> 00:00:15,520
+This is Fearless War Room. We built it for the Cloud9 and JetBrains hackathon, on official match data.
 
 4
-00:00:21,229 --> 00:00:24,346
-Here, they picked Rakan in 9 of their last 40 games.
+00:00:16,020 --> 00:00:20,620
+Here we can see the Scout page. We choose the opponent, and it lists what they repeat.
 
 5
-00:00:24,846 --> 00:00:32,967
-It also reads the early game. They took the first Herald in 29 of 39 games, so Scout says to set up vision before it.
+00:00:21,120 --> 00:00:27,363
+Each line says how many games it rests on. Here, they picked Rakan in 9 of their last 40 games.
 
 6
-00:00:34,666 --> 00:00:40,982
-In this format, a champion played in one game cannot be used again in the series. That is called Fearless.
+00:00:27,863 --> 00:00:35,927
+Now let's look at the early game. They took the first Herald in 29 of 39 games, so Scout says to set up vision before it.
 
 7
-00:00:41,482 --> 00:00:47,902
-So the plan says which of our champions to play early, and which to keep for the last games. Each line says why.
+00:00:37,633 --> 00:00:39,231
+Now let's plan the whole series.
 
 8
-00:00:49,600 --> 00:00:52,039
-On the draft board, we click a ban or a pick.
+00:00:39,731 --> 00:00:45,471
+In this format, a champion played once is gone for the rest of the series. That is called Fearless.
 
 9
-00:00:52,539 --> 00:00:56,462
-We set the role, and most picks move the win chance and update the advice.
+00:00:45,971 --> 00:00:53,005
+So the plan says which of our champions to play early, and which to save for the last games. Click a row, and it says why.
 
 10
-00:00:56,962 --> 00:01:01,906
-When a draft is complete, we lock it, and those champions are gone for the rest of the series.
+00:00:54,700 --> 00:00:58,946
+Next, the draft board. We click each ban and pick as the draft happens.
 
 11
-00:01:03,600 --> 00:01:08,987
-A printable brief gives the players what the opponent repeats, and what we play early or hold.
+00:00:59,446 --> 00:01:03,056
+The board suggests our next move, and most picks move the win chance.
 
 12
-00:01:10,700 --> 00:01:17,343
-We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so.
+00:01:03,556 --> 00:01:08,253
+When the draft is done, we lock it. Those champions are gone for the rest of the series.
 
 13
-00:01:19,033 --> 00:01:21,551
-We developed and ran the project in PyCharm.
+00:01:09,966 --> 00:01:13,979
+For the players, a printable brief puts the same findings on one page.
 
 14
-00:01:22,051 --> 00:01:27,494
-Two shared run configurations, Tests and Serve War Room, give everyone the same setup.
+00:01:15,666 --> 00:01:23,094
+We also tested the win chance honestly. Adding the draft gave no clear gain over team strength alone, and the tool says so.
 
 15
-00:01:27,994 --> 00:01:31,588
-Junie follows the project rules in .junie/guidelines.md.
+00:01:24,799 --> 00:01:29,367
+Now let's see how to run it. Install it, read the match data once, and start the app.
 
 16
-00:01:33,299 --> 00:01:38,879
-It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
+00:01:31,066 --> 00:01:33,584
+We developed and ran the project in PyCharm.
 
 17
-00:01:39,379 --> 00:01:43,962
-Fearless War Room, and the code is public. Thank you, Cloud9 and JetBrains.
+00:01:34,084 --> 00:01:39,528
+Two shared run configurations, Tests and Serve War Room, give everyone the same setup.
+
+18
+00:01:40,028 --> 00:01:43,621
+Junie follows the project rules in .junie/guidelines.md.
+
+19
+00:01:45,333 --> 00:01:50,912
+It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
+
+20
+00:01:51,412 --> 00:01:55,872
+Fearless War Room. The code is public. Thank you, Cloud9 and JetBrains.

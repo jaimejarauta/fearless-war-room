@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Still frames into build/cards: brief (the real `warroom brief --html` page, 2x pixels), rc (names of the committed
+"""Still frames into build/cards: intro (title and question), run (the three commands), brief (the real `warroom brief --html` page, 2x pixels), rc (names of the committed
 .idea/runConfigurations), junie (one rule from the committed .junie/guidelines.md), end. Plain text cards, no IDE window.
 Run after capture.py:
   .venv/bin/python -m warroom.cli brief --html Cloud9 "Team Liquid" > docs/video/build/brief.html
@@ -18,7 +18,10 @@ page = lambda body: f"<style>{CSS}</style>{body}"
 names = [re.search(r'<configuration [^>]*name="([^"]+)"', p.read_text()).group(1) for p in sorted((ROOT / ".idea" / "runConfigurations").glob("*.xml"))]
 rule = next(l[2:].split(". ")[0].rstrip(".") for l in (ROOT / ".junie" / "guidelines.md").read_text().splitlines() if l.startswith("- Every number"))
 big = "font-size:130px;font-weight:600;margin:0 0 26px"
+run = [("pip install -e '.[dev]'", "install War Room"), ("warroom build", "read the match data once, about 75 s"), ("warroom serve", "start the app on this computer")]
 cards = {
+    "intro": page('<small style="margin:0 0 40px;font-size:34px">Cloud9 x JetBrains hackathon</small><div class="bar"></div><h1>Fearless War Room</h1><h2>What will the other team pick, and which champions should we save for the last games?</h2>'),
+    "run": page('<h3>Run it</h3><pre style="font-size:40px;line-height:1.6">' + "\n".join(f'{c:<25}<span style="color:#7d8b99"># {w}</span>' for c, w in run) + '</pre><small>Python 3.12 or newer. The match data stays outside the repo.</small>'),
     "end": page('<div class="bar"></div><h1>Fearless War Room</h1><h2>github.com/jaimejarauta/fearless-war-room</h2><small style="margin-top:60px">Built with AI coding assistants. Official GRID data. Offline, no paid service.</small>'),
     "rc": page('<h3>Shared run configurations</h3>' + "".join(f'<div style="{big}">{n}</div>' for n in sorted(names, reverse=True)) + '<small>committed in .idea/runConfigurations</small>'),
     "junie": page(f'<h3>.junie/guidelines.md</h3><div style="font-size:84px;line-height:1.25;max-width:1500px;font-weight:500">{rule}.</div><small style="margin-top:50px">one of the project rules Junie follows</small>'),

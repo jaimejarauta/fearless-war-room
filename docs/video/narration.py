@@ -13,27 +13,32 @@ FW = "[Fearless](/fˈɪɹləs/)"
 NARR = {
     "open": [
         P("Before a best-of-five, a coach has to guess what the other team will pick and ban."),
+        P("Today that often means a spreadsheet."),
     ],
     "scout": [
-        P(f"Today that means a spreadsheet. This is {FW} War Room, built for the {C9} and {JB} hackathon, on official match data."),
-        P("Choose the opponent, and it shows what they repeat, with the number of games behind each finding."),
-        P("Here, they picked [Rakan](/ɹɑkˈɑn/) in 9 of their last 40 games."),
-        P("It also reads the early game. They took the first Herald in 29 of 39 games, so Scout says to set up vision before it."),
+        P(f"This is {FW} War Room. We built it for the {C9} and {JB} hackathon, on official match data."),
+        P("Here we can see the Scout page. We choose the opponent, and it lists what they repeat."),
+        P("Each line says how many games it rests on. Here, they picked [Rakan](/ɹɑkˈɑn/) in 9 of their last 40 games."),
+        P("Now let's look at the early game. They took the first Herald in 29 of 39 games, so Scout says to set up vision before it."),
     ],
     "plan": [
-        P(f"In this format, a champion played in one game cannot be used again in the series. That is called {FW}."),
-        P("So the plan says which of our champions to play early, and which to keep for the last games. Each line says why."),
+        P("Now let's plan the whole series."),
+        P(f"In this format, a champion played once is gone for the rest of the series. That is called {FW}."),
+        P("So the plan says which of our champions to play early, and which to save for the last games. Click a row, and it says why."),
     ],
     "draft": [
-        P("On the draft board, we click a ban or a pick."),
-        P("We set the role, and most picks move the win chance and update the advice."),
-        P("When a draft is complete, we lock it, and those champions are gone for the rest of the series."),
+        P("Next, the draft board. We click each ban and pick as the draft happens."),
+        P("The board suggests our next move, and most picks move the win chance."),
+        P("When the draft is done, we lock it. Those champions are gone for the rest of the series."),
     ],
     "brief": [
-        P("A printable brief gives the players what the opponent repeats, and what we play early or hold."),
+        P("For the players, a printable brief puts the same findings on one page."),
     ],
     "model": [
-        P("We also tested it honestly. The draft adds no clear gain over simple team strength, and the tool says so."),
+        P("We also tested the win chance honestly. Adding the draft gave no clear gain over team strength alone, and the tool says so."),
+    ],
+    "run": [
+        P("Now let's see how to run it. Install it, read the match data once, and start the app."),
     ],
     "jetbrains": [
         P("We developed and ran the project in [PyCharm](/pˈIʧɑɹm/)."),
@@ -42,6 +47,6 @@ NARR = {
     ],
     "end": [
         P("It runs on a laptop, offline, with no paid service. AI coding assistants helped build it."),
-        P(f"{FW} War Room, and the code is public. Thank you, {C9} and {JB}."),
+        P(f"{FW} War Room. The code is public. Thank you, {C9} and {JB}."),
     ],
 }
