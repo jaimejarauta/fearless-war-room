@@ -278,3 +278,29 @@ def jungle(records, team_id, last_n=None, side=None) -> dict:
     for f in first.values():
         f["median_time_s"] = median(f.pop("whens")) if f["whens"] else None
     return {"times": times, "first_objective": first}
+
+
+MAP_SIZE, MAP_CELLS = 15000, 10  # the map is 15000 units wide; the heatmap bins it into 10 x 10 squares
+
+
+def jungle_map(records, team_id, last_n=None, side=None) -> list[dict]:
+    """Jungler positions binned into squares for a minimap, from the team's own point of view (red readings are
+    mirrored across the river, so its base is bottom-left and top stays top). One layer per set time, plus one for 60 to 90 s before the team's
+    first big objective. Only counts leave this function, never game ids."""
+    games = team_games(records, team_id, last_n=last_n, side=side)
+    layers = {t: [] for t in (*JUNGLE_TIMES, "pit")}
+    for r, s in games:
+        pos = r.get("jng_pos", {}).get(s, [])
+        mine = sorted((o["t"] for o in r["objectives"] if o["side"] == s and o["obj"] in PITS))
+        for key in layers:
+            t = mine[0] - PIT_LEAD_S if key == "pit" and mine else key
+            xy = _reading(pos, t, PIT_LEAD_WINDOW_S if key == "pit" else READ_WINDOW_S) if key != "pit" or mine else None
+            if xy:
+                layers[key].append(xy if s == "blue" else (MAP_SIZE - xy[1], MAP_SIZE - xy[0]))
+    out = []
+    for key, pts in layers.items():
+        cells = Counter((min(int(x * MAP_CELLS // MAP_SIZE), MAP_CELLS - 1), min(int(y * MAP_CELLS // MAP_SIZE), MAP_CELLS - 1))
+                        for x, y in pts)
+        out.append({"label": "60 to 90 s before first objective" if key == "pit" else f"{key // 60}:{key % 60:02d}",
+                    "readings": len(pts), "games": len(games), "cells": [[i, j, c] for (i, j), c in sorted(cells.items())]})
+    return out

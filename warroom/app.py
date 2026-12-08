@@ -64,6 +64,7 @@ class Core:
         ours = R.plan_champions(R.plan_series(self.records, self.model, me, tid, last_n=last_n or 40)) if me and me != tid else set()
         return {"team": {"id": tid, "name": self.model.names.get(tid, tid)}, "dossier": d, "side": side,
                 "macro": S.macro(self.records, tid, last_n=last_n, side=side),
+                "jungle_map": S.jungle_map(self.records, tid, last_n=last_n, side=side),
                 "fearless": S.fearless_profile(self.records, tid),  # always both sides: series-level
                 "tendencies": S.tendencies(self.records, tid, last_n=last_n),
                 "insights": R.insights(self.records, tid, my_team, last_n, side=side, ours=ours)}

@@ -281,3 +281,17 @@ def test_last_n_below_one_is_rejected(records):
     for bad in (0, -5):
         with pytest.raises(ValueError):
             S.team_games(records, tid, last_n=bad)
+
+
+def test_jungle_map_bins_own_side_readings(records):
+    """Blue's synthetic jungler sits in its top jungle; red's readings are turned around, so both land in the same squares."""
+    tid = sorted(S.team_ids(records))[0]
+    for side in ("blue", "red"):
+        m = S.jungle_map(records, tid, side=side)
+        assert [x["label"] for x in m][:3] == ["1:30", "2:30", "3:15"] and m[3]["label"].startswith("60 to 90")
+        for x in m[:3]:
+            assert x["readings"] == sum(c for _, _, c in x["cells"]) > 0 and x["readings"] <= x["games"]
+    b, r = (S.jungle_map(records, tid, side=s)[0] for s in ("blue", "red"))
+    assert all(0 <= i < 10 and 0 <= j < 10 for i, j, _ in b["cells"] + r["cells"])
+    assert {j > i for i, j, _ in b["cells"]} == {True}  # top side: y above x
+    assert {j > i for i, j, _ in r["cells"]} == {False}  # red's synthetic jungler is in its own bot side, same square family as zone()

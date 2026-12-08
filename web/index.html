@@ -177,6 +177,8 @@ async function init(){
   const t=location.hash.slice(1),tb=document.querySelector(`#nav button[data-t="${t}"]`);if(tb)tb.click();
 }
 const list=(a,empty='none')=>a.length?a.map(x=>`<span class="tag">${esc(x.champion)} ${x.count}</span>`).join(''):empty;
+function minimap(L){const c=10,w=15;const sq=L.cells.map(([i,j,n])=>`<rect x="${i*w}" y="${(c-1-j)*w}" width="${w}" height="${w}" fill="var(--blue)" opacity="${(0.15+0.85*n/Math.max(...L.cells.map(x=>x[2]))).toFixed(2)}"><title>${n} readings</title></rect>`).join('');
+  return `<figure style="margin:0"><svg viewBox="0 0 150 150" width="150" height="150" role="img" aria-label="Jungler positions ${esc(L.label)}"><rect width="150" height="150" fill="none" stroke="currentColor" opacity=".3"/>${sq}</svg><figcaption class="note">${esc(L.label)}: ${L.readings} of ${L.games}</figcaption></figure>`}
 function sideCol(cls,label,t){
   return `<div class="${cls}"><h3 style="margin-top:0">${label}: ${t.wins}/${t.games} won</h3>
    <table><tr><td>Picks</td><td>${list(t.top_picks)}</td></tr><tr><td>Bans</td><td>${list(t.top_bans)}</td></tr><tr><td>Opening pick (opened ${t.opened})</td><td>${list(t.first_pick)}</td></tr></table></div>`}
@@ -185,7 +187,7 @@ async function scout(){
   const q=new URLSearchParams({team:$('#s_team').value,last_n:$('#s_n').value,side:$('#s_side').value,my_team:myTeam($('#d_blue').value,$('#d_red').value,$('#d_me').value)});
   const r=await api('/api/scout?'+q);if(my!=SREQ)return;$('#s_note').textContent='';
   if(r.error){$('#s_out').className='empty';$('#s_out').textContent=r.error;return}
-  const d=r.dossier,m=r.macro,f=r.fearless,t=r.tendencies,el=(META.teams.find(x=>x.id==r.team.id)||{}).elo;
+  const d=r.dossier,m=r.macro,jm=r.jungle_map,f=r.fearless,t=r.tendencies,el=(META.teams.find(x=>x.id==r.team.id)||{}).elo;
   const tbl=(rows,wins)=>`<table><tr><th>Champion</th><th>Rate, 95% CI</th><th class="n">Games</th>${wins?'<th class="n">Won</th>':''}</tr>`+rows.map(x=>`<tr><td>${esc(x.champion)}</td><td>${rateBar(x.rate)}</td><td class="n">${x.count}</td>${wins?`<td class="n" title="shrunk to ${pct(x.win_shrunk)}">${x.win.k}/${x.win.n}</td>`:''}</tr>`).join('')+'</table>';
   const kp=(l,r)=>r.n?`<div title="95% interval ${pct(r.lo)} to ${pct(r.hi)}"><b>${pct(r.p)}</b><span>${l}, ${r.k}/${r.n}</span></div>`:'';
   $('#s_out').className='';
@@ -197,6 +199,8 @@ async function scout(){
       <h3>By side (within their last ${win} games on both sides, so fewer per side; ban lists include games with a cut-off ban log)</h3><div class="split">${sideCol('side-b','Blue',t.by_side.blue)}${sideCol('side-r','Red',t.by_side.red)}</div>
       <h3>By patch (newest four patches only, both sides, within their last ${win} games; ban lists include cut-off ban logs)</h3><table><tr><th>Patch</th><th class="n">Won</th><th>Most picked</th><th>Most banned</th></tr>${t.by_patch.map(p=>`<tr><td>${esc(p.patch)}</td><td class="n">${p.wins}/${p.games}</td><td>${list(p.top_picks.slice(0,3))}</td><td>${list(p.top_bans.slice(0,3))}</td></tr>`).join('')}</table></div>
     <div class="panel"><h2>First objectives</h2><div class="kpi">${kp('First blood',m.first_blood)}${kp('Dragon',m.first_dragon)}${kp('Herald',m.first_herald)}${kp('Grubs',m.first_grub)}${kp('Tower',m.first_tower)}${kp('Baron',m.first_baron)}</div>
+     <h3>Where their jungler is</h3><div style="display:flex;gap:8px;flex-wrap:wrap">${jm.map(minimap).join('')}</div>
+     <div class="note">Darker squares hold more jungler position readings. Maps are drawn from the team's own side (their base is bottom-left); each square is one reading per game, from ${jm[0].games} games in the window, and the count under each map is the games with a reading near that time.</div>
      <h3>Drafting by Fearless game number (all history, 2-0 sweeps included; later games have few series, so read the counts)</h3><table><tr><th>Game</th><th class="n">Won</th><th class="n">Distinct picks, games</th><th>Most picked</th></tr>${f.by_game.map(g=>`<tr><td>${g.game}</td><td class="n">${g.win.k}/${g.win.n}</td><td class="n">${g.distinct_picks} in ${g.win.n}</td><td>${list(g.top_picks.slice(0,3))}</td></tr>`).join('')}</table>
      <h3>Player pools</h3>${['top','jng','mid','bot','sup'].map(role=>d.pools[role].slice(0,1).map(p=>`<div style="margin:3px 0"><b>${role} ${esc(p.player)}</b> <span class="note">${p.games} games</span><br>${p.champions.slice(0,6).map(c=>`<span class="tag">${esc(c.champion)} ${c.wins}/${c.n}</span>`).join('')}</div>`).join('')).join('')}</div></div>
     <div class="panel"><h2>Picks</h2>${tbl(d.picks,true)}<h3>Opening pick: first pick of the game, only when they had first selection (${d.open_games} of ${d.games} games)</h3>${tbl(d.first_pick)}</div>
