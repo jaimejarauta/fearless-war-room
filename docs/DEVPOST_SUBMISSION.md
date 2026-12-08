@@ -5,29 +5,46 @@
 **Tagline:** Before a best-of-5: what the opponent repeats, and which of our champions to play early and which to save.
 
 ## Text description (features and functionality)
-Against Team Liquid, in their last 40 games, Fearless War Room shows that they won all 6 games where they picked Naafiri, and that they took the first Herald in 29 of 39 games (74%) but the first Void Grubs in only 15 of 40 (38%). It also splits our champions into those to play early and those to save for the last games. It turns the official GRID League of Legends feeds (LCK, LEC, LTA and LCS, 2025-26) into a coach-facing web tool.
 
-- **Scout:** what the opponent repeats, each finding with the number of games behind it. It also covers first-objective timing, where their jungler is early in the game, player pools by role, and how their most-picked champions and variety change by Fearless game number (counts only: later games have fewer series, so read them as a sketch, not a trend).
-- **Series plan:** for a best-of-5, which champions to spend early because the opponent contests them, and which to hold for games 3 to 5. Flags roles where our pool is too shallow for five games.
-- **Draft board:** the 20-step draft, a live win probability (mostly team strength and side; the draft terms are shown but the backtest finds them noisy), ban suggestions that use our own record against each champion, pick suggestions that use our results on the champion, and a Fearless tracker that locks picks across games. One menu opens the board at game 3, 4 or 5 of a played series with the earlier picks already locked.
-- **Series brief:** `warroom brief --html` writes a printable, offline page for the players: the opponent's repeated picks with intervals, and our champions by role as early, hold or contested.
-- **Model check:** on later matches, adding the draft did not clearly improve predictions over team strength alone, and the tool says so. The numbers are in the README.
+Before a best-of-5, a coach has to guess what the other team will pick and ban. Today that often means a spreadsheet. Fearless War Room reads the official GRID match data (LCK, LEC, LTA and LCS, 2025 to 2026) and answers in one place.
 
-It answers two coaching questions: what pick and ban tendencies repeat for this opponent, and how their picks look in later Fearless games, with the sample size next to each.
+Two words first:
+- **Fearless:** a series rule. Once a team plays a champion, neither team can pick it again for the rest of the series.
+- **Contested:** a champion the opponent often picks or bans. If they take it first, it is gone for us.
+
+What it shows, with Team Liquid's last 40 games as the example:
+
+- **Scout: what does this opponent keep doing?** Their most repeated picks and bans, each with the number of games behind it. For example, they won all 6 games where they picked Naafiri. It also reads the early game: they took the first Herald in 29 of 39 games, but the first Void Grubs in only 15 of 40. It shows where their jungler usually is in the first minutes, each player's champion pool, and how their picks change from game to game in Fearless series.
+- **Series plan: what do we play early, and what do we save?** For each role, our champions are tagged early (the opponent often takes it, so play it first), hold (they rarely touch it, so save it for games 3 to 5) or contested. It warns when a role does not have enough champions for the games left.
+- **Draft board: what do we ban or pick right now?** Click bans and picks as the draft happens. The board suggests the next one and shows a live win chance. Lock a finished game, and its champions are gone for the rest of the series. One menu opens a real series at game 3, 4 or 5 with the earlier picks already locked.
+- **Series brief: what do we hand to the players?** `warroom brief --html` writes one printable page: what they repeat, objective timing, suggested bans that fit our plan, and our champions by role.
+- **Model check: does the draft predict the winner?** Not on its own. On later games the model had not seen, adding the draft gave no clear gain over team strength. The app says so.
+
+It answers the two questions in the category brief: which pick and ban habits repeat for this opponent, and how their picks change in later Fearless games. Every number says how many games it rests on.
 
 ## Methodology write-up
-The tool reads the match feeds once, rebuilds each draft in order, and finds Fearless series from the data. Pick and ban rates come with an interval and every other rate shows how many games it rests on, so small samples are not oversold. Win chances come from team strength plus the draft. Pick suggestions use our own results on a champion. Ban suggestions also use how we fare against that champion. Nothing calls an AI model or the network at runtime. The formulas are in the README.
+
+- The tool reads each game once and rebuilds the draft in order. It finds Fearless series from the data: no champion picked twice across three or more games.
+- Pick and ban rates come with a 95% range. Every other rate says how many games it rests on, so small samples are not oversold.
+- The win chance comes from team strength (an Elo rating, updated game by game), the side, and the champions picked so far.
+- Pick suggestions use our own results on a champion. Ban suggestions also use how the opponent does with it and how we do against it.
+- Nothing calls an AI model or the network when the app runs.
+- The formulas and the model test are in `docs/REFERENCE.md`.
 
 ## JetBrains tools used and what each did
-- **PyCharm**: we developed and ran the project in PyCharm. The repo ships two shared run configurations, so anyone who opens it gets the same setup: **Tests** runs the full pytest suite and **Serve War Room** starts the local draft board. We used the pytest runner to check changes. `warroom.http` in the repo holds a request for each server endpoint, written for the PyCharm HTTP Client; a test runs every request against the server.
-- **Junie**: `.junie/guidelines.md` gives Junie the project rules: never commit the GRID data, run tests on synthetic data (one optional smoke test reads a local cache if present), no network calls at runtime, and every number shown to a coach carries its sample size. Planned, not done yet: a Junie task run against these rules.
-Other AI coding assistants (including Codex and Gemini) are described in `docs/AI_WORKFLOW_STORY.md`.
+
+- **PyCharm:** we developed and ran the project in PyCharm. The repo ships two shared run configurations, so anyone who opens it gets the same setup. **Tests** runs the full test suite, and **Serve War Room** starts the app. We used PyCharm's test runner to check changes. `warroom.http` holds one request per server endpoint for the PyCharm HTTP Client, and a test runs every request against the server.
+- **Junie:** `.junie/guidelines.md` gives Junie the project rules: never commit the GRID data, run tests on made-up data, no network calls when the app runs, and every number shown to a coach says how many games it rests on. No Junie task has been run yet.
+
+Other AI coding assistants, including Codex and Gemini, are described in `docs/AI_WORKFLOW_STORY.md`.
 
 ## Links
+
 - Repo (public, MIT): https://github.com/jaimejarauta/fearless-war-room
-- Demo video (YouTube, under 3 min): https://youtu.be/HIWQlsAQ4Bo
-- Working build: the repo with install steps (README quickstart); data comes from the official starter repo, no key needed. A synthetic `--demo` mode runs without it.
-- Bonus (Best AI-Powered Workflow Story): direct URL to `docs/AI_WORKFLOW_STORY.md` on GitHub: https://github.com/jaimejarauta/fearless-war-room/blob/main/docs/AI_WORKFLOW_STORY.md
+- Demo video (YouTube, under 3 minutes): https://youtu.be/HIWQlsAQ4Bo
+- Working build: the repo with install steps (README quickstart). The data comes from the official starter repo, with no key needed. A `--demo` mode runs on made-up data without it.
+- Bonus (Best AI-Powered Workflow Story): https://github.com/jaimejarauta/fearless-war-room/blob/main/docs/AI_WORKFLOW_STORY.md
 
 ## Built with
-Python, scikit-learn, NumPy, zstd, stdlib HTTP server, vanilla JS/HTML, PyCharm, GRID data.
+
+Python, scikit-learn, NumPy, zstd, standard-library HTTP server, plain JavaScript and HTML, PyCharm, GRID data.

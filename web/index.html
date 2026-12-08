@@ -128,10 +128,10 @@ details.finding p{margin:4px 0 2px;color:var(--mute);font-size:12px}
   <div class="cols">
     <div class="panel"><h2>Win probability</h2>
       <div class="odds"><div class="b" id="g_b">Blue 50%</div><div class="r" id="g_r">Red 50%</div></div>
-      <h3>What moves it (logit units)</h3><div class="note">Mostly team strength and side. The backtest shows the draft terms add no reliable signal, so read the champion rows as small, noisy adjustments.</div><div id="drv"></div>
+      <h3>What moves it</h3><div class="note">Mostly team strength and side. Our model test found no reliable gain from the champions, so read their rows as small, noisy nudges.</div><div id="drv"></div>
       <h3>Series</h3><div id="series"></div></div>
-    <div class="panel"><h2 id="rec_title">Recommendations</h2><div id="recs" class="empty">Pick two teams.</div>
-      <h3>Opponent pool pinch</h3><div id="pool" class="note"></div></div>
+    <div class="panel"><h2 id="rec_title">Suggestions</h2><div id="recs" class="empty">Pick two teams.</div>
+      <h3>Their most-played champions already gone</h3><div id="pool" class="note"></div></div>
   </div>
   <input id="d_q" placeholder="Search champion, then click to ban or pick in the current slot">
   <div class="champs" id="champs"></div>
@@ -143,7 +143,7 @@ const $=s=>document.querySelector(s), api=(p,b)=>fetch(p,b?{method:'POST',body:J
 const pct=(x,d=0)=>(100*x).toFixed(d)+'%';
 let META,ST={draft:[],locked:[],games:[],roles:{}},REQ=0,PREQ=0,SREQ=0,EDIT=0,BUSY=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rateBar=r=>`<div class="bar" title="${r.k}/${r.n}, 95% CI ${pct(r.lo)} to ${pct(r.hi)}"><i style="width:${r.p*100}%"></i><u style="left:${r.lo*100}%;width:${(r.hi-r.lo)*100}%"></u></div>`;
+const rateBar=r=>`<div class="bar" title="${r.k}/${r.n}, 95% range ${pct(r.lo)} to ${pct(r.hi)}"><i style="width:${r.p*100}%"></i><u style="left:${r.lo*100}%;width:${(r.hi-r.lo)*100}%"></u></div>`;
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');if(b.dataset.t=='model'&&!$('#m_out').dataset.done)loadModel();if(b.dataset.t=='plan')plan()});
 async function init(){
   META=await api('/api/meta');
@@ -188,7 +188,7 @@ async function scout(){
   const r=await api('/api/scout?'+q);if(my!=SREQ)return;$('#s_note').textContent='';
   if(r.error){$('#s_out').className='empty';$('#s_out').textContent=r.error;return}
   const d=r.dossier,m=r.macro,jm=r.jungle_map,f=r.fearless,t=r.tendencies,el=(META.teams.find(x=>x.id==r.team.id)||{}).elo;
-  const tbl=(rows,wins)=>`<table><tr><th>Champion</th><th>Rate, 95% CI</th><th class="n">Games</th>${wins?'<th class="n">Won</th>':''}</tr>`+rows.map(x=>`<tr><td>${esc(x.champion)}</td><td>${rateBar(x.rate)}</td><td class="n">${x.count}</td>${wins?`<td class="n" title="shrunk to ${pct(x.win_shrunk)}">${x.win.k}/${x.win.n}</td>`:''}</tr>`).join('')+'</table>';
+  const tbl=(rows,wins)=>`<table><tr><th>Champion</th><th>Rate, with 95% range</th><th class="n">Games</th>${wins?'<th class="n">Won</th>':''}</tr>`+rows.map(x=>`<tr><td>${esc(x.champion)}</td><td>${rateBar(x.rate)}</td><td class="n">${x.count}</td>${wins?`<td class="n" title="shrunk to ${pct(x.win_shrunk)}">${x.win.k}/${x.win.n}</td>`:''}</tr>`).join('')+'</table>';
   const kp=(l,r)=>r.n?`<div title="95% interval ${pct(r.lo)} to ${pct(r.hi)}"><b>${pct(r.p)}</b><span>${l}, ${r.k}/${r.n}</span></div>`:'';
   $('#s_out').className='';
   $('#s_out').innerHTML=`<div class="third"><div class="name">${esc(r.team.name)}</div>
@@ -271,23 +271,23 @@ async function refresh(){
    $('#recs').className='';
    const ban=n.action=='ban';
    $('#recs').innerHTML=!r.recommendations.length?'<div class="empty">'+(mine?'No candidates left for this team in the open roles.':'Waiting for the opponent. Click a champion to record their choice.')+'</div>':
-   `<table class="rt"><tr><th>Champion</th><th class="n">${ban?'Opp picks':'Our picks'}</th><th class="n">${ban?'Opp W-L':'Our W-L'}</th>${ban?'<th class="n">Us vs it</th>':''}<th class="n" title="draft-model champion term; backtest shows it is noise">Model (noisy)</th><th class="n">${ban?'Rank score (heuristic)':'Score'}</th></tr>`+r.recommendations.map(x=>{
+   `<table class="rt"><tr><th>Champion</th><th class="n">${ban?'Opp picks':'Our picks'}</th><th class="n">${ban?'Opp W-L':'Our W-L'}</th>${ban?'<th class="n">Us vs it</th>':''}<th class="n" title="The model's weight for this champion. Our model test shows it is mostly noise.">Model (noisy)</th><th class="n">${ban?'Ban score':'Score'}</th></tr>`+r.recommendations.map(x=>{
      const k=ban?x.opp_games:x.my_games,w=Math.round((ban?x.opp_win_rate:x.my_win_rate)*k);
-     return `<tr class="rc" data-c="${esc(x.champion)}" title="${esc(x.why)}"><td><b>${esc(x.champion)}</b> <small>${esc(x.role||'')}</small></td><td class="n">${k}/${ban?x.opp_sample:x.my_sample}</td><td class="n">${w}-${k-w}</td>${ban?`<td class="n ${x.my_faced?(x.my_threat>0?'neg':'pos'):'dim'}">${x.my_faced?(x.my_threat>0?'weaker':'stronger')+' ('+x.my_faced+')':'-'}</td>`:''}<td class="n">${x.model_strength>=0?'+':''}${x.model_strength.toFixed(2)}</td><td class="n pos" title="heuristic ranking score, not a win-probability gain">${ban?x.expected_logit_gain.toFixed(2):x.score.toFixed(2)}</td></tr>`}).join('')+'</table>';
+     return `<tr class="rc" data-c="${esc(x.champion)}" title="${esc(x.why)}"><td><b>${esc(x.champion)}</b> <small>${esc(x.role||'')}</small></td><td class="n">${k}/${ban?x.opp_sample:x.my_sample}</td><td class="n">${w}-${k-w}</td>${ban?`<td class="n ${x.my_faced?(x.my_threat>0?'neg':'pos'):'dim'}">${x.my_faced?(x.my_threat>0?'weaker':'stronger')+' ('+x.my_faced+')':'-'}</td>`:''}<td class="n">${x.model_strength>=0?'+':''}${x.model_strength.toFixed(2)}</td><td class="n pos" title="A score for ranking the list, not a change in win chance">${ban?x.expected_logit_gain.toFixed(2):x.score.toFixed(2)}</td></tr>`}).join('')+'</table>';
    document.querySelectorAll('tr.rc').forEach(e=>e.onclick=()=>add(e.dataset.c))}
   const opp=$('#d_me').value=='blue'?$('#d_red').value:$('#d_blue').value;
   const h=await api('/api/pool',{team:opp,locked:ST.locked});if(my!=REQ)return;
-  $('#pool').innerHTML=h.error?'':Object.entries(h.health).map(([role,v])=>`<div style="margin:2px 0"><b>${role}</b> ${pct(v.pinch)} gone: ${v.top5.map(c=>`<span class="tag ${v.locked.includes(c)?'lock':''}">${esc(c)}</span>`).join('')}</div>`).join('')+'<div class="note">Struck through: their most-played champions already locked by Fearless.</div>';
+  $('#pool').innerHTML=h.error?'':Object.entries(h.health).map(([role,v])=>`<div style="margin:2px 0"><b>${role}</b> ${pct(v.pinch)} gone: ${v.top5.map(c=>`<span class="tag ${v.locked.includes(c)?'lock':''}">${esc(c)}</span>`).join('')}</div>`).join('')+'<div class="note">Struck through: already played in this series, so Fearless has locked them.</div>';
 }
 async function loadModel(){
   const b=await api('/api/backtest');if(b.error){$('#m_out').textContent=b.error;return}
   $('#m_out').dataset.done=1;
   const row=(n,m)=>`<tr><td>${n}</td><td class="n">${m.log_loss.toFixed(4)}</td><td class="n">${m.brier.toFixed(4)}</td><td class="n">${pct(m.accuracy,1)}</td></tr>`;
   $('#m_out').className='';
-  $('#m_out').innerHTML=`<h2>Out-of-time backtest</h2><p class="note">Trained on ${b.train_games} games up to ${b.train_until}, tested on the next ${b.test_games} (from ${b.test_from}). Elo uses earlier games only. Lower log loss and Brier is better.</p>
+  $('#m_out').innerHTML=`<h2>Does the draft help predict the winner?</h2><p>Not clearly. We trained the model on ${b.train_games} games up to ${b.train_until} and tested it on the next ${b.test_games}, from ${b.test_from}. Adding the draft to team strength and side did not clearly improve the predictions.</p><p class="note">Log loss and Brier score measure how close the predicted win chance was to the result: lower is better. Team strength is an Elo rating that uses earlier games only.</p>
   <table style="max-width:640px"><tr><th>Model</th><th class="n">Log loss</th><th class="n">Brier</th><th class="n">Accuracy</th></tr>${row('Always blue base rate',b.baseline_blue_rate)}${row('Elo + side',b.elo_side)}${row('Elo + side + draft (this tool)',b.elo_side_draft)}${row('Side + draft, no team strength',b.side_draft_no_elo)}</table>
-  ${b.draft_gain_logloss?`<p>Draft gain over Elo + side: <b>${b.draft_gain_logloss.mean>=0?'+':''}${b.draft_gain_logloss.mean.toFixed(4)}</b> log loss per game (95% bootstrap CI ${b.draft_gain_logloss.lo.toFixed(4)} to ${b.draft_gain_logloss.hi.toFixed(4)}; C=${b.C}).</p>`:''}
-  ${b.by_picks_revealed?`<h3>Log loss with only the first k picks visible</h3><table style="max-width:640px"><tr><th>Picks revealed</th><th class="n">Elo + side</th><th class="n">With draft</th></tr>${b.by_picks_revealed.map(x=>`<tr><td>${x.picks}</td><td class="n">${x.elo_side_log_loss.toFixed(4)}</td><td class="n">${x.draft_log_loss.toFixed(4)}</td></tr>`).join('')}</table><p class="note">Bans are not model inputs; the win probability moves on picks.</p>`:''}<p class="note">Team strength dominates a single game. The draft adds a small, noisy signal, so the tool shows its drivers and sample sizes instead of claiming certainty.</p>`;
+  ${b.draft_gain_logloss?`<p>Log loss saved per game by adding the draft: <b>${b.draft_gain_logloss.mean>=0?'+':''}${b.draft_gain_logloss.mean.toFixed(4)}</b> (95% range ${b.draft_gain_logloss.lo.toFixed(4)} to ${b.draft_gain_logloss.hi.toFixed(4)}${b.draft_gain_logloss.lo<0&&b.draft_gain_logloss.hi>0?', which includes zero, so no clear gain':''}).</p>`:''}
+  ${b.by_picks_revealed?`<h3>Log loss with only the first k picks visible</h3><table style="max-width:640px"><tr><th>Picks revealed</th><th class="n">Elo + side</th><th class="n">With draft</th></tr>${b.by_picks_revealed.map(x=>`<tr><td>${x.picks}</td><td class="n">${x.elo_side_log_loss.toFixed(4)}</td><td class="n">${x.draft_log_loss.toFixed(4)}</td></tr>`).join('')}</table><p class="note">Bans are not model inputs; the win probability moves on picks.</p>`:''}<p class="note">Team strength decides most single games. The draft adds only a small, noisy signal, so the tool uses it to explain a draft, not to call a winner.</p>`;
 }
 init();
 </script>
