@@ -820,6 +820,14 @@ def test_video_voice_and_captions_do_not_name_the_game():
         assert "League of Legends" not in (root / f).read_text(), f  # the video rule bans third-party trademarks
 
 
+def test_warroom_http_defaults_resolve_on_real_cache_names():
+    """The shipped defaults must name teams the way the real cache does (no sponsor suffix) and cover every endpoint."""
+    text = (Path(__file__).resolve().parent.parent / "warroom.http").read_text()
+    assert "Cloud9 Kia" not in text and "@me = Cloud9\n" in text
+    for ep in ("meta", "scout", "plan", "series", "draft", "pool", "backtest"):
+        assert f"/api/{ep}" in text, ep
+
+
 def test_warroom_http_file_requests_all_succeed(core):
     """Every request in warroom.http runs against the real handler (synthetic team names swapped in)."""
     import re
@@ -831,7 +839,7 @@ def test_warroom_http_file_requests_all_succeed(core):
     from warroom.app import make_handler
     text = (Path(__file__).resolve().parent.parent / "warroom.http").read_text()
     names = {t["name"]: t["id"] for t in core.meta()["teams"]}
-    swap = {"Cloud9 Kia": next(iter(names)), "Karmine Corp": list(names)[1]}
+    swap = {"Cloud9": next(iter(names)), "Karmine Corp": list(names)[1]}
     srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(core))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
@@ -839,7 +847,7 @@ def test_warroom_http_file_requests_all_succeed(core):
         variables["host"] = f"http://127.0.0.1:{srv.server_port}"
         variables.update({k: swap.get(v, v) for k, v in variables.items() if k != "host"})
         blocks = [b for b in text.split("\n###")[1:]]
-        assert len(blocks) == 6
+        assert len(blocks) == 7
         for b in blocks:
             for k, v in variables.items():
                 b = b.replace("{{" + k + "}}", v)
@@ -850,12 +858,38 @@ def test_warroom_http_file_requests_all_succeed(core):
             req = urllib.request.Request(url, data=body, method=method, headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req) as r:
                 assert r.status == 200, b
-                assert isinstance(json.loads(r.read()), dict)
+                assert isinstance(json.loads(r.read()), (dict, list))
     finally:
         srv.shutdown()
 
 
+def test_macro_small_sample_is_a_lead_not_a_weakness(records, monkeypatch):
+    from warroom import recommend as R
+    team = records[0]["blue"]["team_id"]
+    base = R.macro(records, team)
+    def fake(k, n):
+        lo, hi = __import__("warroom.stats", fromlist=["x"]).wilson(k, n)
+        return {**base, "first_grub": {"k": k, "n": n, "p": k / n, "lo": lo, "hi": hi, "median_time_s": 400}}
+    def grub(k, n):
+        monkeypatch.setattr(R, "macro", lambda *a, **kw: fake(k, n))
+        return [i for i in R.insights(records, team) if i["head"].startswith("First Void Grubs")][0]
+    weak = grub(15, 40)  # interval 24%-53% still holds an even split
+    assert weak["tag"] == "lead" and "weak spot" not in weak["tag"] and "Small sample" in weak["text"]
+    assert grub(10, 40)["tag"] == "weak spot"  # interval 14%-40%, clearly under half
+    assert grub(30, 40)["tag"] == "contest"
+
+
 # ---- played-series loader ----
+def test_series_list_carries_recorded_first_selection_and_date(records, core):
+    from warroom.fearless import series_index
+    ix = series_index(records)
+    starts = core.series_list()
+    for x in starts:
+        r = ix[x["series_id"]][x["game"] - 1]
+        assert x["first_selection"] == next(d["side"] for d in r["draft"] if d["action"] == "pick")
+        assert x["date"] == r["date"][:10] and x["event"] == r["event"]
+
+
 def test_series_list_opens_at_game_three_with_earlier_picks_locked(records, core):
     from warroom.fearless import picks_of, series_index
     starts = core.series_list()

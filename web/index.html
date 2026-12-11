@@ -168,9 +168,9 @@ async function init(){
   $('#d_undo').onclick=()=>{ST.draft.pop();refresh()};$('#d_reset').onclick=()=>{if(ST.draft.length&&!confirm('Clear this game\'s picks and bans?'))return;ST.draft=[];refresh()};
   $('#d_series').onclick=()=>{if(worth()&&!confirm('Start a new series? This clears the entered picks, bans and Fearless locks and cannot be undone.'))return;ST.draft=[];ST.locked=[];ST.games=[];EDIT=0;refresh()};
   const STARTS=await api('/api/series').catch(()=>[]); // real Fearless series, opened at game 3 or later with the earlier picks locked
-  $('#d_load').insertAdjacentHTML('beforeend',STARTS.map((x,i)=>`<option value="${i}">${esc(x.blue_name)} vs ${esc(x.red_name)}, game ${x.game} (${x.locked.length} locked)</option>`).join(''));
+  $('#d_load').insertAdjacentHTML('beforeend',STARTS.map((x,i)=>`<option value="${i}">${esc(x.blue_name)} vs ${esc(x.red_name)}, game ${x.game}, ${esc(x.date)} ${esc(x.event)} (${x.locked.length} locked)</option>`).join(''));
   $('#d_load').onchange=e=>{const x=STARTS[e.target.value];e.target.value='';if(!x||(worth()&&!confirm('Load this series? This clears the entered picks, bans and Fearless locks and cannot be undone.')))return;
-    $('#d_blue').value=x.blue;$('#d_red').value=x.red;['d_blue','d_red'].forEach(i=>$('#'+i).dataset.v=$('#'+i).value);
+    $('#d_blue').value=x.blue;$('#d_red').value=x.red;$('#d_first').value=x.first_selection;$('#d_first').dataset.v=x.first_selection;['d_blue','d_red'].forEach(i=>$('#'+i).dataset.v=$('#'+i).value);
     const c9=/Cloud9/.test(x.red_name)?'red':'blue';$('#d_me').value=c9;ST.draft=[];ST.locked=x.locked;ST.games=Array(x.game-1).fill(20);EDIT=0;refresh()};
   $('#d_next').onclick=()=>{if(ST.draft.length<20||ST.games.length>=4)return;ST.locked=[...new Set([...ST.locked,...ST.draft.filter(s=>s.action=='pick').map(s=>s.champion)])];ST.games.push(ST.draft.length);ST.draft=[];refresh()};
   refresh();

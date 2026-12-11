@@ -85,6 +85,9 @@ def series_starts(records: list[dict], limit: int = 30) -> list[dict]:
         for i, r in enumerate(g):
             if i >= 2:
                 out.append({"series_id": r["series_id"], "game": i + 1, "blue": r["blue"]["team_id"],
-                            "red": r["red"]["team_id"], "locked": list(locked)})
+                            "red": r["red"]["team_id"], "locked": list(locked),
+                            # the side that picks first holds first selection, whatever the map side
+                            "first_selection": next((d["side"] for d in r["draft"] if d["action"] == "pick"), "blue"),
+                            "date": r["date"][:10], "event": r["event"]})
             locked += picks_of(r)
     return out

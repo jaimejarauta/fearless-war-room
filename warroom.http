@@ -2,7 +2,7 @@
 # Start "Serve War Room" first (it listens on port 8780), then click the green arrow next to a request.
 
 @host = http://127.0.0.1:8780
-@me = Cloud9 Kia
+@me = Cloud9
 @opp = Karmine Corp
 
 ### Teams, champions and data window
@@ -22,6 +22,9 @@ POST {{host}}/api/draft
 Content-Type: application/json
 
 {"blue_team": "{{me}}", "red_team": "{{opp}}", "my_side": "blue", "draft": [], "locked": []}
+
+### Played Fearless series to load on the draft board
+GET {{host}}/api/series
 
 ### Pool health of our team under Fearless
 POST {{host}}/api/pool

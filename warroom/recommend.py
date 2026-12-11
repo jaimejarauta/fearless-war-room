@@ -264,10 +264,14 @@ def insights(records, opp_team: str, my_team: str | None = None, last_n: int | N
         r = m[key]
         if r["n"] >= 8 and (r["p"] >= 0.62 or r["p"] <= 0.38):
             t = f", median at {m[key]['median_time_s']/60:.1f} min" if m[key]["median_time_s"] else ""
-            add("macro", f"Takes first {label} in {r['k']}/{r['n']} games ({r['p']:.0%}){t}. "
-                + (f"Plan lane priority and vision for it by {clock(round(m[key]['median_time_s']) - 60)}." if r["p"] >= 0.62 and m[key]["median_time_s"]
-                   else "Contest early." if r["p"] >= 0.62 else "Early priority is not their strength: a chance to take it first."), r["n"],
-                f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", "contest" if r["p"] >= 0.62 else "weak spot")
+            high = r["p"] >= 0.62
+            sure = r["lo"] > 0.5 if high else r["hi"] < 0.5  # the 95% interval must clear an even split
+            ci = f"95% CI {r['lo']:.0%}-{r['hi']:.0%}"
+            add("macro", f"Takes first {label} in {r['k']}/{r['n']} games ({r['p']:.0%}, {ci}){t}. "
+                + ("" if sure else "Small sample: the interval still holds an even split, so treat this as a scouting lead, not a finding. ")
+                + (f"Plan lane priority and vision for it by {clock(round(m[key]['median_time_s']) - 60)}." if high and m[key]["median_time_s"]
+                   else "Contest early." if high else "Early priority may not be their strength: a chance to take it first."), r["n"],
+                f"First {label}: {r['k']}/{r['n']} ({r['p']:.0%})", ("contest" if high else "weak spot") if sure else "lead")
     j = jungle(records, opp_team, last_n=last_n, side=side)
     seen = []
     for x in j["times"]:
