@@ -3,7 +3,7 @@
 War Room helps a League of Legends coach prepare a best-of-5 series.
 It shows what the opponent keeps doing, and which of our champions to play early and which to save for the last games. Every finding says how many games it rests on.
 
-- Demo video: https://youtu.be/HIWQlsAQ4Bo
+- Demo video: https://youtu.be/ot2pQaJY74Y
 - Repository: https://github.com/jaimejarauta/fearless-war-room
 
 Built for the Cloud9 x JetBrains hackathon, category 2, on the official GRID match data: 1,697 pro games from the LCK, LEC, LTA and LCS, 2025 to 2026. No AI model, API key or network call is involved when it runs.
