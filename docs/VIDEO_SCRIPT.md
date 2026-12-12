@@ -1,6 +1,6 @@
 # Demo video (1:57; the rules allow under 3:00, public on YouTube)
 
-Rules: under 3 minutes, shows the project working, no third-party trademarks or copyrighted music. The cut has voice only and no music, so there is no music credit. The app drops sponsor suffixes such as Kia and Alienware from team names, and the voice and captions never name the game. The video shows only the app and repo files: no raw GRID files, no Riot artwork.
+Rules: under 3 minutes, shows the project working, no third-party trademarks or copyrighted music. The cut has voice only and no music, so there is no music credit. Real team and player names are replaced with neutral labels (Opponent P, Player N) by the app's display-only `?anon=1` flag, which `capture.py` uses, and `cards.py`'s brief is relabelled to match. Cloud9 and JetBrains (the sponsors) stay. The the voice and captions never name the game. The video shows only the app and repo files: no raw GRID files, no Riot artwork.
 
 Storyline: the coach's problem, then the four screens in the order a coach would use them (Scout, Series plan, Draft board, brief), the honest model result, how to run it, the JetBrains tools, the end card. Transitions are spoken ("Here we can see...", "Now let's...", "Next...").
 

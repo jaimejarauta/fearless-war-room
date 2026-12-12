@@ -139,7 +139,11 @@ details.finding p{margin:4px 0 2px;color:var(--mute);font-size:12px}
 <section id="model" class="tab"><div id="m_out" class="empty">Loading backtest.</div></section>
 </main>
 <script>
-const $=s=>document.querySelector(s), api=(p,b)=>fetch(p,b?{method:'POST',body:JSON.stringify(b)}:{}).then(r=>r.json());
+const $=s=>document.querySelector(s), ANON=/[?&]anon\b/.test(location.search),ALIAS={},PL={},  // ?anon: demo-video display only, real team and player names become neutral labels
+anon=t=>{if(!Object.keys(ALIAS).length)try{(JSON.parse(t).teams||[]).filter(x=>!/Cloud9/.test(x.name)).sort((a,b)=>b.name.length-a.name.length).forEach((x,i)=>ALIAS[x.name]='Opponent '+(i<26?String.fromCharCode(65+i):i+1))}catch(e){}
+  for(const[k,v]of Object.entries(ALIAS))t=t.replace(new RegExp('(?<![\\w.])'+JSON.stringify(k).slice(1,-1).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w])','g'),v);
+  return t.replace(/"player":"((?:[^"\\]|\\.)*)"/g,(m,n)=>'"player":"Player '+(PL[n]=PL[n]||Object.keys(PL).length+1)+'"')},
+api=(p,b)=>fetch(p,b?{method:'POST',body:JSON.stringify(b)}:{}).then(r=>ANON?r.text().then(t=>JSON.parse(anon(t))):r.json());
 const pct=(x,d=0)=>(100*x).toFixed(d)+'%';
 let META,ST={draft:[],locked:[],games:[],roles:{}},REQ=0,PREQ=0,SREQ=0,EDIT=0,BUSY=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

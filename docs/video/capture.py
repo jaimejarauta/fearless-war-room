@@ -7,8 +7,8 @@ import json, time, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-URL, OUT = "http://127.0.0.1:8780", Path(__file__).parent / "build" / "shots"
-C9, TL = "47351", "47363"  # Cloud9, Team Liquid (ids from the cache; the app drops sponsor suffixes from team names)
+URL, OUT = "http://127.0.0.1:8780/?anon=1", Path(__file__).parent / "build" / "shots"
+C9, TL = "47351", "47363"  # Cloud9, Team Liquid (shown as an "Opponent" label: ?anon=1) (ids from the cache; the app drops sponsor suffixes from team names)
 shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True)
 
 

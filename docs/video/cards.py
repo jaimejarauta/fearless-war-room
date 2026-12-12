@@ -2,7 +2,7 @@
 """Still frames into build/cards: intro (title and question), run (the three commands), brief (the real `warroom brief --html` page, 2x pixels), rc (names of the committed
 .idea/runConfigurations), junie (one rule from the committed .junie/guidelines.md), end. Plain text cards, no IDE window.
 Run after capture.py:
-  .venv/bin/python -m warroom.cli brief --html Cloud9 "Team Liquid" > docs/video/build/brief.html
+  .venv/bin/python -m warroom.cli brief --html Cloud9 "Team Liquid" | sed "s/Team Liquid/Opponent P/g" > docs/video/build/brief.html  # same label as the app with ?anon=1
   uv run --no-project --with playwright python cards.py"""
 import re
 from pathlib import Path
