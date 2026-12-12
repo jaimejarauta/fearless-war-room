@@ -72,10 +72,18 @@ class FearlessSeries:
         return out
 
 
+def series_best_of(games: list[dict]) -> int:
+    """Series length from the result: a team with 3 wins (or a 4th game) means best-of-five; a finished 2-1 means best-of-three."""
+    wins = defaultdict(int)
+    for r in games:
+        wins[r["blue"]["team_id"] if r["winner_side"] == "blue" else r["red"]["team_id"]] += 1
+    return 5 if len(games) >= 4 or max(wins.values()) >= 3 else 3
+
+
 def series_starts(records: list[dict], limit: int = 30) -> list[dict]:
     """Played Fearless series (3+ games) as board start points, newest first.
 
-    One entry per game from 3 on: the two teams of that game and the champions picked in the
+    One entry per game from 3 on (with `best_of`, 3 or 5, so a best-of-three decider is not read as game 3 of five): the two teams of that game and the champions picked in the
     games before it, so the draft board can open at that game with the locks already set."""
     series = [g for g in series_index(records).values() if detect_fearless(g)]
     series.sort(key=lambda g: g[0]["date"], reverse=True)
@@ -87,6 +95,7 @@ def series_starts(records: list[dict], limit: int = 30) -> list[dict]:
                 out.append({"series_id": r["series_id"], "game": i + 1, "blue": r["blue"]["team_id"],
                             "red": r["red"]["team_id"], "locked": list(locked),
                             # the side that picks first holds first selection, whatever the map side
+                            "best_of": series_best_of(g),
                             "first_selection": next((d["side"] for d in r["draft"] if d["action"] == "pick"), "blue"),
                             "date": r["date"][:10], "event": r["event"]})
             locked += picks_of(r)

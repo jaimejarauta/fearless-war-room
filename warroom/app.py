@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from . import model as M
 from . import recommend as R
 from . import scout as S
-from .fearless import FearlessSeries, series_starts
+from .fearless import FearlessSeries, picks_of, series_starts
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 
@@ -72,14 +73,28 @@ class Core:
     def series_list(self) -> list[dict]:
         """Real Fearless series the board can open at game 3, 4 or 5, with the locks of the games before."""
         names = S.team_ids(self.records)
-        return [{**x, "blue_name": names[x["blue"]], "red_name": names[x["red"]]} for x in series_starts(self.records)]
+        out = [{**x, "blue_name": names[x["blue"]], "red_name": names[x["red"]]} for x in series_starts(self.records)]
+        return out + self._synthetic_game5(names)
+
+    def _synthetic_game5(self, names: dict) -> list[dict]:
+        """Made-up Game 5 with 40 locked champions (the 40 most picked by the two busiest teams): shows fearless pool pressure."""
+        games = Counter(r[s]["team_id"] for r in self.records for s in ("blue", "red"))
+        c9 = S.find_team(self.records, "Cloud9")
+        ids = ([c9] if c9 else []) + [t for t, _ in games.most_common() if t != c9]
+        if len(ids) < 2:
+            return []
+        a, b = ids[:2]
+        use = Counter(c for r in self.records if {r["blue"]["team_id"], r["red"]["team_id"]} & {a, b} for c in picks_of(r))
+        return [{"series_id": "synthetic-game5", "game": 5, "best_of": 5, "blue": a, "red": b, "blue_name": names[a],
+                 "red_name": names[b], "locked": [c for c, _ in use.most_common(40)], "first_selection": "blue",
+                 "date": "synthetic", "event": "made-up scenario, not a played series", "synthetic": True}]
 
     def series_plan(self, body: dict) -> dict:
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
         if not me or not opp or me == opp:
             raise KeyError("pick two different known teams")
         return R.plan_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
-                            played=body.get("played"))
+                            played=body.get("played"), best_of=body.get("best_of", 5))
 
     def backtest(self) -> dict:
         with self._lock:
@@ -164,7 +179,7 @@ class Core:
                 elif action == "pick" and side == my_side:
                     # the series plan holds some champions for later games: do not spend them now unless nothing else is left
                     plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked),
-                                             "played": len(locked) // 10})
+                                             "played": len(locked) // 10, "best_of": body.get("best_of", 5)})
                     # in the last game nothing is saved for later (the plan labels reserves "play now")
                     held = {o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold"} \
                         if plan["advice"]["keep"] else set()

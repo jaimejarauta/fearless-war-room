@@ -16,7 +16,7 @@ What it shows, with Team Liquid's last 40 games as the example:
 
 - **Scout: what does this opponent keep doing?** Their most repeated picks and bans, each with the number of games behind it. For example, they won all 6 games where they picked Naafiri. It also reads the early game: they took the first Herald in 29 of 39 games, but the first Void Grubs in only 15 of 40. It shows where their jungler usually is in the first minutes, each player's champion pool, and how their picks change from game to game in Fearless series.
 - **Series plan: what do we play early, and what do we save?** For each role, our champions are tagged early (the opponent often takes it, so play it first), hold (they rarely touch it, so save it for games 3 to 5) or contested. It warns when a role does not have enough champions for the games left.
-- **Draft board: what do we ban or pick right now?** Click bans and picks as the draft happens. The board suggests the next one and shows a live win chance. Lock a finished game, and its champions are gone for the rest of the series. One menu opens a real series at game 3, 4 or 5 with the earlier picks already locked.
+- **Draft board: what do we ban or pick right now?** Click bans and picks as the draft happens. The board suggests the next one and shows a live win chance. Lock a finished game, and its champions are gone for the rest of the series. One menu opens a real series at game 3, 4 or 5 with the earlier picks already locked (best-of-three deciders are marked as such), plus a made-up Game 5 with 40 locked champions.
 - **Series brief: what do we hand to the players?** `warroom brief --html` writes one printable page: what they repeat, objective timing, suggested bans that fit our plan, and our champions by role.
 - **Model check: does the draft predict the winner?** Not on its own. On later games the model had not seen, adding the draft gave no clear gain over team strength. The app says so.
 
@@ -24,7 +24,7 @@ It answers the two questions in the category brief: which pick and ban habits re
 
 ## Methodology write-up
 
-- The tool reads each game once and rebuilds the draft in order. It finds Fearless series from the data: no champion picked twice across three or more games.
+- The tool reads each game once and rebuilds the draft in order. It finds Fearless series from the data: no champion picked twice across three or more games (Scout also counts two-game sweeps with no repeat).
 - Pick and ban rates come with a 95% range. Every other rate says how many games it rests on, so small samples are not oversold.
 - The win chance comes from team strength (an Elo rating, updated game by game), the side, and the champions picked so far.
 - Pick suggestions use our own results on a champion. Ban suggestions also use how the opponent does with it and how we do against it.

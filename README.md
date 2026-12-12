@@ -44,7 +44,7 @@ The examples below are Team Liquid's last 40 games, from the real data.
 3. **What do we ban or pick right now?** (Draft board tab)
    - Click bans and picks as the draft happens. The board suggests the next ban or pick and shows a live win chance.
    - When a game ends, lock it: its champions are gone for the rest of the series.
-   - "Load a played series" opens a real series at game 3, 4 or 5, with the earlier picks already locked.
+   - "Load a played series" opens a real series at game 3, 4 or 5, with the earlier picks already locked; best-of-three deciders are marked and end the series at game 3. The last entry is a made-up Game 5 with 40 locked champions, to show how Fearless shrinks the pool.
    - With this, you can see how the shrinking champion pools change the advice.
 4. **What do we hand to the players?** (`warroom brief`)
    - One printable page: what they repeat, objective timing, suggested bans that fit our plan, and our champions by role.
@@ -80,7 +80,7 @@ warroom brief --html Cloud9 "Team Liquid" > brief.html   # the brief, as a print
 
 A cache built by an older version keeps older player roles: run `warroom build` again to rebuild it.
 
-To run the tests: `pytest`. They use made-up data and need no GRID file.
+To run the tests: `pytest`. They use made-up data and need no GRID file. The frontend checks need Node.js (they skip without `node`); the full suite also needs a writable temp folder and loopback access.
 
 The Scout, plan and draft screenshots use the demo data. The brief below uses the real data.
 

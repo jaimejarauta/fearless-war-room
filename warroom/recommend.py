@@ -133,7 +133,7 @@ def plan_champions(plan, roles=None) -> set[str]:
 
 
 def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] | None = None,
-                last_n: int | None = 40, per_role: int = 5, played: int | None = None) -> dict:
+                last_n: int | None = 40, per_role: int = 5, played: int | None = None, best_of: int = 5) -> dict:
     """Series-level Fearless plan: which of our champions to spend early and which to hold for games 3-5.
 
     A champion the opponent contests is lost to us once they pick it in an earlier game, so we play it first
@@ -144,7 +144,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
     locked = locked or set()
     if played is None:  # both teams lock 5 picks a game, so locks alone tell how many games are done
         played = len(locked) // 10
-    left = max(1, 5 - played)
+    left = max(1, best_of - played)  # best of five: an upper bound, a sweep ends it sooner
     _, _, opp_cnt, _ = _usage(records, opp_team, last_n)
     opp_n = max(1, len(team_games(records, opp_team, last_n=last_n)))
     # a game with a cut-off ban log cannot say what they did not ban: count bans only over complete logs
@@ -189,7 +189,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
                     r["window"] = "hold"
         plan[role] = {"options": rows, "depth": deep,
                       "warning": f"Only {deep} champion(s) with 2+ games here and {left} game(s) left: may need off-pool picks." if deep < left else None}
-    return {"my_team": my_team, "opp_team": opp_team, "games_left": left, "advice": window_advice(left), "roles": plan}
+    return {"my_team": my_team, "opp_team": opp_team, "games_left": left, "best_of": best_of, "advice": window_advice(left), "roles": plan}
 
 
 def opp_team_name(model: DraftModel, team_id: str) -> str:

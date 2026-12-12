@@ -883,7 +883,7 @@ def test_macro_small_sample_is_a_lead_not_a_weakness(records, monkeypatch):
 def test_series_list_carries_recorded_first_selection_and_date(records, core):
     from warroom.fearless import series_index
     ix = series_index(records)
-    starts = core.series_list()
+    starts = [x for x in core.series_list() if not x.get("synthetic")]
     for x in starts:
         r = ix[x["series_id"]][x["game"] - 1]
         assert x["first_selection"] == next(d["side"] for d in r["draft"] if d["action"] == "pick")
@@ -892,7 +892,7 @@ def test_series_list_carries_recorded_first_selection_and_date(records, core):
 
 def test_series_list_opens_at_game_three_with_earlier_picks_locked(records, core):
     from warroom.fearless import picks_of, series_index
-    starts = core.series_list()
+    starts = [x for x in core.series_list() if not x.get("synthetic")]
     assert starts and all(x["game"] >= 3 for x in starts)
     ix = series_index(records)
     for x in starts[:10]:
@@ -921,3 +921,29 @@ def test_series_endpoint_and_board_selector(core):
     assert got == core.series_list()
     html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
     assert 'id="d_load"' in html and "ST.games=Array(x.game-1).fill(20)" in html
+
+
+def test_best_of_three_decider_has_one_game_left(records, core):
+    starts = core.series_list()
+    real = [x for x in starts if not x.get("synthetic")]
+    assert real and all(x["best_of"] == 3 for x in real)  # synthetic data is all best-of-three
+    a, b = real[0]["blue"], real[0]["red"]
+    plan = core.series_plan({"my_team": a, "opp_team": b, "locked": real[0]["locked"], "best_of": 3})
+    assert plan["games_left"] == 1 and plan["best_of"] == 3
+    assert core.series_plan({"my_team": a, "opp_team": b, "locked": real[0]["locked"]})["games_left"] == 3
+
+
+def test_series_best_of_from_results():
+    from warroom.fearless import series_best_of
+    g = lambda w: {"blue": {"team_id": "A"}, "red": {"team_id": "B"}, "winner_side": w}
+    assert series_best_of([g("blue"), g("red"), g("blue")]) == 3
+    assert series_best_of([g("blue"), g("blue"), g("blue")]) == 5
+    assert series_best_of([g("blue"), g("red"), g("blue"), g("red")]) == 5
+
+
+def test_synthetic_game5_has_forty_locks(core):
+    x = core.series_list()[-1]
+    assert x["synthetic"] and x["game"] == 5 and x["best_of"] == 5 and len(x["locked"]) == 40
+    plan = core.series_plan({"my_team": x["blue"], "opp_team": x["red"], "locked": x["locked"], "played": 4})
+    assert plan["games_left"] == 1
+    assert not set(x["locked"]) & {o["champion"] for v in plan["roles"].values() for o in v["options"]}
