@@ -1,6 +1,6 @@
 # START HERE
 
-Fearless War Room (Cloud9 x JetBrains, Category 2). Run: `uv run pytest` . Owner steps: `OWNER_STEPS.md`. History: `HANDOFF.md`.
+Fearless War Room (Cloud9 x JetBrains, Category 2). Run: `uv run pytest` (121 tests). Owner steps: `OWNER_STEPS.md`. History: `HANDOFF.md`.
 
 ## Audit status (Codex audit 14, verdict NOT READY; code and doc items fixed, the rest is yours)
 
