@@ -34,9 +34,6 @@ NARR = {
     "brief": [
         P("For the players, a printable brief puts the same findings on one page."),
     ],
-    "model": [
-        P("We also tested the win chance honestly. Adding the draft gave no clear gain over team strength alone, and the tool says so."),
-    ],
     "run": [
         P("Now let's see how to run it. Install it, read the match data once, and start the app."),
     ],

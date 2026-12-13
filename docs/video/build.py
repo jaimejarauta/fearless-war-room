@@ -76,10 +76,9 @@ PIECES = [
     (SC, "shots/scout.webm", [(0.01, None, 960, 540, 1.0), (2.2, "h1", .5, .5, 2.3), (R("scout", 1, SC, .3), "prep", .45, .08, 1.95), (R("scout", 2, SC, .3), "rakan", .5, .5, 2.2),
                               (R("scout", 3, SC, .3), "herald", .5, .3, 2.05)], None),
     (S("plan"), "shots/plan.webm", [(0.01, "table", .46, .09, 1.0), (R("plan", 2, S("plan"), 2.0), "why", .5, .5, 1.0, 1.4)], None),
-    (S("draft"), "shots/draft.webm", [(0.01, None, 960, 540, 1.0), (1.8, "order", .5, .5, 1.25), (R("draft", 1, S("draft")), None, 960, 540, 1.0), (R("draft", 2, S("draft"), 1.3), "series", .5, .5, 1.7)],
+    (S("draft"), "shots/draft.webm", [(0.01, None, 960, 540, 1.0), (R("draft", 2, S("draft"), 1.3), "series", .5, .5, 1.7)],
      ("lock", R("draft", 2, S("draft"), .6))),
     (S("brief"), "cards/brief.png", [(0.01, *BRIEF_TOP), (3.0, *BRIEF_BARS)], None),
-    (S("model"), "shots/model.webm", [(0.01, None, 960, 540, 1.0), (7.0, None, 960, 540, 1.0, 7.0)], None),   # the question and its plain answer
     (S("run"), "anim:run", None, None),
     (S("jetbrains"), "anim:rc", None, None),
     (Bt("jetbrains", 2) - 0.2, "anim:sample", None, None),
@@ -143,8 +142,7 @@ ANIM_AT = {   # card -> (beat times in seconds into the card, how long the motio
 with sync_playwright() as p:   # the window frame and the animated cards, as PNGs
     br = p.chromium.launch(); pg = br.new_page(viewport={"width": W, "height": H})
     pg.set_content(f"""<body style="margin:0;width:{W}px;height:{H}px;background:radial-gradient(1300px 800px at 50% 40%,#202b3a,#10151c)"><div style="position:absolute;left:{CX - 2}px;top:{CY - 38}px;width:{CW + 4}px;height:{CH + 40}px;
-      background:#1c232c;border-radius:12px 12px 0 0;box-shadow:0 40px 90px #000a,0 0 0 1px #34404e"><div style="position:absolute;left:20px;top:11px;display:flex;gap:9px"><i style="width:14px;height:14px;border-radius:7px;background:#e2574a"></i><i style="width:14px;height:14px;border-radius:7px;background:#d9a441"></i><i style="width:14px;height:14px;border-radius:7px;background:#5fb760"></i></div>
-      <div style="position:absolute;left:50%;top:5px;transform:translateX(-50%);width:420px;height:26px;border-radius:13px;background:#10151c;color:#7d8b99;font:15px/26px -apple-system,Helvetica,Arial,sans-serif;text-align:center">localhost:8780</div></div>""")
+      background:#1c232c;border-radius:12px 12px 0 0;box-shadow:0 40px 90px #000a,0 0 0 1px #34404e"><div style="position:absolute;left:20px;top:11px;display:flex;gap:9px"><i style="width:14px;height:14px;border-radius:7px;background:#e2574a"></i><i style="width:14px;height:14px;border-radius:7px;background:#d9a441"></i><i style="width:14px;height:14px;border-radius:7px;background:#5fb760"></i></div></div>""")
     pg.screenshot(path=B / "frame.png")
     for i, (start, src, kfs, anchor) in enumerate(PIECES):
         end = PIECES[i + 1][0] if i + 1 < len(PIECES) else total; dur = round((end - start) * FPS) / FPS
@@ -203,7 +201,7 @@ ins = sum([["-i", B / "caps" / f"{i}.png"] for i in range(len(caps))], []) + sum
 chain, last = [], "0:v"
 for i, (a, b) in enumerate([(a - 0.05, b + 0.15) for a, b, _ in caps] + [c[:2] for c in callouts]):
     chain.append(f"[{last}][{i + 2}:v]overlay=enable='between(t,{a:.3f},{b:.3f})'[v{i}]"); last = f"v{i}"
-mp4 = OUT / "fearless-war-room-demo.mp4"
+mp4 = OUT / "fearless-war-room-demo-v4.mp4"
 sh("ffmpeg", "-y", "-loglevel", "error", "-i", B / "silent.mp4", "-i", B / "voice.wav", *ins, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "1:a",
    "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-16:TP=-1.5:LRA=7", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart", mp4)
 ts = lambda x: f"{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x % 1 * 1000):03d}"

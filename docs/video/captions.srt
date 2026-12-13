@@ -51,25 +51,21 @@ When the draft is done, we lock it. Those champions are gone for the rest of the
 For the players, a printable brief puts the same findings on one page.
 
 14
-00:01:15,666 --> 00:01:23,094
-We also tested the win chance honestly. Adding the draft gave no clear gain over team strength alone, and the tool says so.
-
-15
-00:01:24,799 --> 00:01:29,367
+00:01:15,666 --> 00:01:20,233
 Now let's see how to run it. Install it, read the match data once, and start the app.
 
-16
-00:01:31,066 --> 00:01:33,584
+15
+00:01:21,933 --> 00:01:24,451
 We developed and ran the project in PyCharm.
 
-17
-00:01:34,084 --> 00:01:40,368
+16
+00:01:24,951 --> 00:01:31,235
 Three shared run configurations: Tests, Serve War Room, and a demo mode that needs no match data.
 
-18
-00:01:40,868 --> 00:01:47,638
+17
+00:01:31,735 --> 00:01:38,504
 The repository also ships Junie guidelines. One rule: every stat shows how many games it is based on.
 
-19
-00:01:49,333 --> 00:01:54,963
+18
+00:01:40,200 --> 00:01:45,830
 Fearless War Room. Know what the other team repeats, and which champions to save for the last games.
