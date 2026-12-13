@@ -7,14 +7,15 @@ see CALLOUTS (each checked against the text on screen, held at least 2.5 s, and 
 import hashlib, json, subprocess, wave
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import narration as N
+import narration as N, anim as A
 
 HERE = Path(__file__).parent; B = HERE / "build"; OUT = HERE / "out"; OUT.mkdir(exist_ok=True); (B / "seg").mkdir(exist_ok=True); (B / "caps").mkdir(exist_ok=True)
 W, H, FPS, SR, BAND = 1920, 1080, 30, 24000, 100
 sh = lambda *a: subprocess.run([str(x) for x in (a[:1] + ("-threads", 2) + a[1:] if a[0] == "ffmpeg" else a)], check=True)
 probe = lambda f: float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]))
 ZW, ZH = 1742, 980  # the screen area; the rest of the 1920x1080 frame is dark and holds the caption
-PAD = f"pad={W}:{H}:(ow-iw)/2:0:#0f1216,fps={FPS},format=yuv420p"
+K = 4  # the capture is scaled to K x 1920 before zoompan, so its whole-pixel crop steps are 1/K px on screen: no jitter
+CW, CH, CX, CY = 1620, 910, 150, 66   # the screen sits in a window of this size at this place on the 1920x1080 frame (frame.png)
 
 
 def wav(text):
@@ -58,7 +59,7 @@ def zoom_vf(kfs, rects, move=1.6):
             x, y, w, h = rects[tg]; cx, cy = x + fx * w, y + fy * h; z = z or min(ZW / (w * 1.12), ZH / (h * 1.4))
         P.append((t, cx, cy, z, m))
     ex = lambda i: smooth([(p[0], p[i], p[4]) for p in P], move)
-    return (f"scale=3840:2160,zoompan=z='{ex(3)}':x='max(0,min(iw-iw/zoom,2*({ex(1)})-iw/zoom/2))':y='max(0,min(ih-ih/zoom,2*({ex(2)})-ih/zoom/2))':d=1:s={ZW}x{ZH}:fps={FPS},{PAD}")
+    return (f"scale={1920 * K}:{1080 * K}:flags=bicubic,zoompan=z='{ex(3)}':x='max(0,min(iw-iw/zoom,{K}*({ex(1)})-iw/zoom/2))':y='max(0,min(ih-ih/zoom,{K}*({ex(2)})-ih/zoom/2))':d=1:s={CW}x{CH}:fps={FPS}")
 
 
 def info(name):
@@ -71,19 +72,18 @@ BRIEF_BARS, BRIEF_TOP = (None, 960, 650, 1.1), (None, 720, 170, 1.6)
 SC = S("scout") - 2.1
 R = lambda scene, i, start, d=0.0: Bt(scene, i) + d - start   # beat i of a scene, in seconds into a piece that starts at `start`
 PIECES = [
-    (S("open"), "cards/intro.png", [(0.01, None, 960, 540, 1.0), (8.0, None, 960, 540, 1.05, 8.0)], None),   # title and the question
-    (SC, "shots/scout.webm", [(2.2, "h1", .5, .5, 2.0), (R("scout", 1, SC, .3), "prep", .45, .08, 1.7), (R("scout", 2, SC, .3), "rakan", .5, .5, 1.95),
-                              (R("scout", 3, SC, .3), "herald", .5, .3, 1.8)], None),
+    (S("open"), "anim:intro", None, None),   # title and the question
+    (SC, "shots/scout.webm", [(0.01, None, 960, 540, 1.0), (2.2, "h1", .5, .5, 2.3), (R("scout", 1, SC, .3), "prep", .45, .08, 1.95), (R("scout", 2, SC, .3), "rakan", .5, .5, 2.2),
+                              (R("scout", 3, SC, .3), "herald", .5, .3, 2.05)], None),
     (S("plan"), "shots/plan.webm", [(0.01, "table", .46, .09, 1.0), (R("plan", 2, S("plan"), 2.0), "why", .5, .5, 1.0, 1.4)], None),
-    (S("draft"), "shots/draft.webm", [(0.01, "order", .3, .5, 1.6), (R("draft", 1, S("draft")), None, 960, 540, 1.0), (R("draft", 2, S("draft"), 1.3), "series", .5, .5, 1.7)],
+    (S("draft"), "shots/draft.webm", [(0.01, None, 960, 540, 1.0), (1.8, "order", .5, .5, 1.25), (R("draft", 1, S("draft")), None, 960, 540, 1.0), (R("draft", 2, S("draft"), 1.3), "series", .5, .5, 1.7)],
      ("lock", R("draft", 2, S("draft"), .6))),
     (S("brief"), "cards/brief.png", [(0.01, *BRIEF_TOP), (3.0, *BRIEF_BARS)], None),
-    (S("model"), "shots/model.webm", [(0.01, None, 960, 540, 1.0), (7.0, None, 960, 470, 1.08, 7.0)], None),   # the question and its plain answer
-    (S("run"), "cards/run.png", [(0.01, None, 960, 540, 1.0), (6.0, None, 960, 540, 1.04, 6.0)], None),
-    (S("jetbrains"), "cards/brief.png", [(0.01, *BRIEF_BARS), (4.8, None, 960, 540, 1.0, 4.8)], None),
-    (Bt("jetbrains", 1) + 1.6, "cards/rc.png", [(0.01, None, 960, 540, 1.0), (4.0, None, 960, 540, 1.05, 4.0)], None),
-    (Bt("jetbrains", 2) - 0.2, "cards/junie.png", [(0.01, None, 960, 540, 1.0), (4.0, None, 960, 540, 1.05, 4.0)], None),
-    (S("end") - 0.3, "cards/end.png", [(0.01, None, 960, 540, 1.0)], None),
+    (S("model"), "shots/model.webm", [(0.01, None, 960, 540, 1.0), (7.0, None, 960, 540, 1.0, 7.0)], None),   # the question and its plain answer
+    (S("run"), "anim:run", None, None),
+    (S("jetbrains"), "anim:rc", None, None),
+    (Bt("jetbrains", 2) - 0.2, "anim:sample", None, None),
+    (S("end") - 0.3, "anim:end", None, None),
 ]
 # Callouts: small notes with a thin arrow to the element they explain, only where they add something the voice does not say.
 # (piece, from, to in seconds into the piece, measured box, point inside it (fx, fy), text, strings that must be on screen in that box,
@@ -116,9 +116,9 @@ def state(kfs, rects, t, move=1.6):
 
 def to_frame(kfs, rects, t, X, Y):
     """Screen px of the 1920x1080 capture -> px in the finished frame at time t."""
-    cx, cy, z = state(kfs, rects, t); vw, vh = 3840 / z, 2160 / z
-    x0 = max(0, min(3840 - vw, 2 * cx - vw / 2)); y0 = max(0, min(2160 - vh, 2 * cy - vh / 2))
-    return (2 * X - x0) * ZW / vw + (W - ZW) / 2, (2 * Y - y0) * ZH / vh
+    cx, cy, z = state(kfs, rects, t); vw, vh = 1920 * K / z, 1080 * K / z
+    x0 = max(0, min(1920 * K - vw, K * cx - vw / 2)); y0 = max(0, min(1080 * K - vh, K * cy - vh / 2))
+    return (K * X - x0) * CW / vw + CX, (K * Y - y0) * CH / vh + CY
 
 
 callouts = []   # (film from, film to, target x, y, target box x, y, w, h in the frame, text)
@@ -129,20 +129,42 @@ for k, a, b, key, fx, fy, text, must, side in CALLOUTS:
     ends = [to_frame(kfs, meta["rects"], t, x + fx * w, y + fy * h) for t in (a, (a + b) / 2, b)]
     assert max(abs(p - q) for e in ends for p, q in zip(e, ends[0])) < 1, f"callout {text!r}: the zoom moves while it is up"
     (tx, ty), (bx, by) = ends[0], to_frame(kfs, meta["rects"], a, x, y); bx2, by2 = to_frame(kfs, meta["rects"], a, x + w, y + h)
-    assert 0 < tx < W and 0 < ty < ZH - 20, f"callout {text!r}: target off screen or in the caption band"
+    assert 0 < tx < W and CY < ty < CY + CH - 20, f"callout {text!r}: target off screen or in the caption band"
     callouts.append((start + a, start + b, tx, ty, bx, by, bx2 - bx, by2 - by, text, side))
 
 segs = []
-for i, (start, src, kfs, anchor) in enumerate(PIECES):
-    end = PIECES[i + 1][0] if i + 1 < len(PIECES) else total; dur = round((end - start) * FPS) / FPS
-    assert (B / src).exists(), f"missing {src}: run capture.py / cards.py first"
-    out = B / "seg" / f"{i}.mp4"; segs.append(out); meta = info(Path(src).stem); vf = zoom_vf(kfs, meta["rects"])
-    if src.endswith(".webm"):
-        t0 = float((B / src.replace(".webm", ".t0")).read_text()); avail = probe(B / src) - t0 - 0.3
-        speed = meta["marks"][anchor[0]] / anchor[1] if anchor else min(1.0, max(avail / dur, 0.7))  # anchor: make that moment land on the narration
-        sh("ffmpeg", "-y", "-loglevel", "error", "-ss", t0, "-i", B / src, "-vf", f"setpts=PTS/{speed},fps={FPS},tpad=stop_mode=clone:stop_duration={dur},{vf}", "-t", dur, "-c:v", "libx264", "-crf", "18", out)
-    else:
-        sh("ffmpeg", "-y", "-loglevel", "error", "-loop", 1, "-framerate", FPS, "-i", B / src, "-vf", vf, "-t", f"{dur:.3f}", "-c:v", "libx264", "-crf", "18", out)
+ANIM_AT = {   # card -> (beat times in seconds into the card, how long the motion lasts)
+    "intro": ([Bt("open", 0) - S("open"), Bt("open", 1) - S("open")], Bt("open", 1) - S("open") + 1.6),
+    "run": (Bt("run", 0) - S("run") + 0.6, Bt("run", 0) - S("run") + 7.6),
+    "rc": ([Bt("jetbrains", 0) - S("jetbrains"), Bt("jetbrains", 1) - S("jetbrains")], Bt("jetbrains", 1) - S("jetbrains") + 4.5),
+    "sample": (3.2, 8.0),
+    "end": (Bt("end", 0) - S("end") + 1.9, Bt("end", 0) - S("end") + 5.5),
+}
+with sync_playwright() as p:   # the window frame and the animated cards, as PNGs
+    br = p.chromium.launch(); pg = br.new_page(viewport={"width": W, "height": H})
+    pg.set_content(f"""<body style="margin:0;width:{W}px;height:{H}px;background:radial-gradient(1300px 800px at 50% 40%,#202b3a,#10151c)"><div style="position:absolute;left:{CX - 2}px;top:{CY - 38}px;width:{CW + 4}px;height:{CH + 40}px;
+      background:#1c232c;border-radius:12px 12px 0 0;box-shadow:0 40px 90px #000a,0 0 0 1px #34404e"><div style="position:absolute;left:20px;top:11px;display:flex;gap:9px"><i style="width:14px;height:14px;border-radius:7px;background:#e2574a"></i><i style="width:14px;height:14px;border-radius:7px;background:#d9a441"></i><i style="width:14px;height:14px;border-radius:7px;background:#5fb760"></i></div>
+      <div style="position:absolute;left:50%;top:5px;transform:translateX(-50%);width:420px;height:26px;border-radius:13px;background:#10151c;color:#7d8b99;font:15px/26px -apple-system,Helvetica,Arial,sans-serif;text-align:center">localhost:8780</div></div>""")
+    pg.screenshot(path=B / "frame.png")
+    for i, (start, src, kfs, anchor) in enumerate(PIECES):
+        end = PIECES[i + 1][0] if i + 1 < len(PIECES) else total; dur = round((end - start) * FPS) / FPS
+        out = B / "seg" / f"{i}.mp4"; segs.append(out)
+        fd = ("" if i == 0 else ",fade=t=in:st=0:d=0.3") + ("" if i == len(PIECES) - 1 else f",fade=t=out:st={dur - 0.2:.3f}:d=0.2")   # a short dip between pieces
+        if src.startswith("anim:"):
+            name = src[5:]; bt, alen = ANIM_AT[name]; d = A.render(pg, name, bt, min(dur, alen))
+            sh("ffmpeg", "-y", "-loglevel", "error", "-framerate", FPS, "-i", d / "%04d.png", "-vf", f"tpad=stop_mode=clone:stop_duration={dur},fps={FPS},format=yuv420p{fd}", "-t", f"{dur:.3f}", "-c:v", "libx264", "-crf", "18", out)
+            continue
+        assert (B / src).exists(), f"missing {src}: run capture.py / cards.py first"
+        meta = info(Path(src).stem); vf = zoom_vf(kfs, meta["rects"]); ov = f"[0:v][z]overlay={CX}:{CY}:shortest=1,fps={FPS},format=yuv420p{fd}"
+        if src.endswith(".webm"):
+            t0 = float((B / src.replace(".webm", ".t0")).read_text()); avail = probe(B / src) - t0 - 0.3
+            speed = meta["marks"][anchor[0]] / anchor[1] if anchor else min(1.0, max(avail / dur, 0.7))  # anchor: make that moment land on the narration
+            sh("ffmpeg", "-y", "-loglevel", "error", "-loop", 1, "-framerate", FPS, "-i", B / "frame.png", "-ss", t0, "-i", B / src, "-filter_complex",
+               f"[1:v]setpts=PTS/{speed},fps={FPS},tpad=stop_mode=clone:stop_duration={dur},{vf}[z];{ov}", "-t", dur, "-c:v", "libx264", "-crf", "18", out)
+        else:
+            sh("ffmpeg", "-y", "-loglevel", "error", "-loop", 1, "-framerate", FPS, "-i", B / "frame.png", "-loop", 1, "-framerate", FPS, "-i", B / src, "-filter_complex",
+               f"[1:v]{vf}[z];{ov}", "-t", f"{dur:.3f}", "-c:v", "libx264", "-crf", "18", out)
+    br.close()
 (B / "seg" / "all.txt").write_text("".join(f"file '{s}'\n" for s in segs))
 sh("ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", 0, "-i", B / "seg" / "all.txt", "-c", "copy", B / "silent.mp4")
 
@@ -174,7 +196,7 @@ with sync_playwright() as p:
             const left = Math.max(40, Math.min(tx - 60, 1880 - w)); c.style.left = left + 'px'; c.style.top = top + 'px';
             const ey = top > ty ? top : top + h;
             l.setAttribute('x1', Math.max(left + 12, Math.min(tx, left + w - 12))); l.setAttribute('y1', ey); l.setAttribute('x2', tx); l.setAttribute('y2', ty);
-        }""", [tx, ty, bx, by, bw, bh, ZH - 16, side])
+        }""", [tx, ty, bx, by, bw, bh, CY + CH - 16, side])
         pg.screenshot(path=B / "caps" / f"c{i}.png", omit_background=True)
     br.close()
 ins = sum([["-i", B / "caps" / f"{i}.png"] for i in range(len(caps))], []) + sum([["-i", B / "caps" / f"c{i}.png"] for i in range(len(callouts))], [])

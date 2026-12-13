@@ -16,7 +16,7 @@ M = {}
 
 
 def rect(pg, key, sel):  # box of a real element in screen px, so build.py can zoom to it and point a callout at it
-    el = pg.locator(sel).first; b = el.bounding_box(); M["rects"][key] = [b["x"], b["y"], b["width"], b["height"]]
+    el = pg.locator(sel).first; b = el.bounding_box(); M["rects"][key] = [b["x"] / 2, b["y"] / 2, b["width"] / 2, b["height"] / 2]
     M["texts"][key] = el.inner_text()  # build.py checks each callout against the text really on screen
 
 
@@ -25,8 +25,8 @@ def mark(key): M["marks"][key] = time.time() - M["start"]
 
 def scene(br, name, fn, zoom):
     M.clear(); M.update(rects={}, marks={}, texts={})
-    ctx = br.new_context(viewport={"width": 1920, "height": 1080}, record_video_dir=str(OUT / name), record_video_size={"width": 1920, "height": 1080})
-    pg = ctx.new_page(); start = time.time(); pg.goto(URL); pg.wait_for_timeout(1500); pg.evaluate(f"document.body.style.zoom={zoom}"); M["start"] = start
+    ctx = br.new_context(viewport={"width": 3840, "height": 2160}, record_video_dir=str(OUT / name), record_video_size={"width": 3840, "height": 2160})  # a 3840x2160 page at twice the zoom: 2x pixels, so the zooms in build.py stay sharp (rects are halved to 1920 space)
+    pg = ctx.new_page(); start = time.time(); pg.goto(URL); pg.wait_for_timeout(1500); pg.evaluate(f"document.body.style.zoom={zoom * 2}"); M["start"] = start
     pre = fn(pg, "setup")  # setup is cut from the video
     t0 = time.time() - start; pg.wait_for_timeout(300); fn(pg, "show")
     pg.wait_for_timeout(1200); vid = pg.video; ctx.close()
@@ -43,7 +43,7 @@ def scout(pg, mode):
 
 
 def plan(pg, mode):
-    if mode == "setup": pg.click("button[data-t=plan]"); pg.select_option("#p_me", C9); pg.select_option("#p_opp", TL); pg.click("#p_go"); pg.wait_for_timeout(3500); pg.evaluate("window.scrollTo(0, 480)"); pg.wait_for_timeout(300); return
+    if mode == "setup": pg.click("button[data-t=plan]"); pg.select_option("#p_me", C9); pg.select_option("#p_opp", TL); pg.click("#p_go"); pg.wait_for_timeout(3500); pg.evaluate("window.scrollTo(0, 0)"); pg.wait_for_timeout(300); return
     rect(pg, "table", "#p_out table"); rect(pg, "early", "#p_out tr.row >> nth=0 >> .call"); rect(pg, "contest", "#p_out tr.row >> nth=0 >> td.n >> nth=0")
     pg.wait_for_timeout(9500)
     pg.click("tr.row >> nth=0"); pg.wait_for_timeout(500); rect(pg, "why", "#p_out tr.row >> nth=0 >> xpath=following-sibling::tr[1]")
@@ -84,5 +84,5 @@ def model(pg, mode):
 
 with sync_playwright() as p:
     br = p.chromium.launch()
-    for n, f, z in (("scout", scout, 1.8), ("plan", plan, 2.4), ("draft", draft, 1.85), ("model", model, 3.2)): scene(br, n, f, z); print("recorded", n, flush=True)
+    for n, f, z in (("scout", scout, 1.45), ("plan", plan, 1.45), ("draft", draft, 1.45), ("model", model, 2.2)): scene(br, n, f, z); print("recorded", n, flush=True)
     br.close()

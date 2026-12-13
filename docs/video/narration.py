@@ -42,11 +42,10 @@ NARR = {
     ],
     "jetbrains": [
         P("We developed and ran the project in [PyCharm](/pˈIʧɑɹm/)."),
-        P("Three shared run configurations, Tests, Serve War Room, and a demo mode that needs no match data, give everyone the same setup."),
-        P("The repository also ships [Junie](/ʤˈuni/) guidelines for contributors, in dot junie slash guidelines.", "The repository also ships Junie guidelines for contributors, in .junie/guidelines.md."),
+        P("Three shared run configurations: Tests, Serve War Room, and a demo mode that needs no match data."),
+        P("The repository also ships [Junie](/ʤˈuni/) guidelines. One rule: every stat shows how many games it is based on."),
     ],
     "end": [
-        P("It runs on a laptop, offline, with no paid service. AI coding assistants helped build it."),
-        P(f"{FW} War Room. The code is public. Thank you, {C9} and {JB}."),
+        P(f"{FW} War Room. Know what the other team repeats, and which champions to save for the last games."),
     ],
 }

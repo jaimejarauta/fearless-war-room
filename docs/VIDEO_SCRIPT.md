@@ -1,4 +1,4 @@
-# Demo video (2:02; the rules allow under 3:00, public on YouTube)
+# Demo video (1:56; the rules allow under 3:00, public on YouTube)
 
 Rules: under 3 minutes, shows the project working, no third-party trademarks or copyrighted music. The cut has voice only and no music, so there is no music credit. Real team and player names are replaced with neutral labels (Opponent P, Player N) by the app's display-only `?anon=1` flag, which `capture.py` uses, and `cards.py`'s brief is relabelled to match. Cloud9 and JetBrains (the sponsors) stay. The voice and captions never name the game. The video shows only the app and repo files: no raw GRID files, no Riot artwork.
 
@@ -9,7 +9,7 @@ Style:
 - Captions sit in a small box in the bottom band, one sentence at a time.
 - Every screen is a slow zoom onto the line being spoken. No cut is shorter than about 2 s.
 - Callouts are small amber notes with a thin line to the element they explain. They appear only when they add something the voice does not say, never in the caption band, for at least 2.5 s and one second per three words, and only while the zoom holds still. Each starts a little after the caption, not at the same moment. `build.py` checks all of this, and checks that the numbers in each callout are on screen in the box it points at.
-- The disclosure says "AI coding assistants".
+- Cards are animated HTML stepped frame by frame (`docs/video/anim.py`), the app sits in a framed window and pushes in smoothly (the capture is 4K, `capture.py`), and pieces dip briefly between cuts.
 
 The narration lives in `docs/video/narration.py`. Voice: Kokoro-82M, af_heart, speed 0.96, run locally. Champion, team and product names carry inline phonemes in the spoken text only; the captions keep the normal spelling.
 
@@ -22,8 +22,8 @@ The narration lives in `docs/video/narration.py`. Voice: Kokoro-82M, af_heart, s
 | 1:09 | The printable brief from `warroom brief --html` | For the players, a printable brief puts the same findings on one page. | |
 | 1:15 | Model check tab: the question and its plain answer | We also tested the win chance honestly. Adding the draft gave no clear gain over team strength alone, and the tool says so. | |
 | 1:24 | Card with the three run commands, each with a comment | Now let's see how to run it. Install it, read the match data once, and start the app. | |
-| 1:30 | The brief, then a card with the run configuration names read from `.idea/runConfigurations`, then a card with one rule from `.junie/guidelines.md` | We developed and ran the project in PyCharm. Three shared run configurations, Tests, Serve War Room, and a demo mode that needs no match data, give everyone the same setup. The repository also ships Junie guidelines for contributors, in .junie/guidelines.md. | |
-| 1:45 | End card: Fearless War Room, the repository, "Built with AI coding assistants. Official GRID data. Offline, no paid service." | It runs on a laptop, offline, with no paid service. AI coding assistants helped build it. Fearless War Room. The code is public. Thank you, Cloud9 and JetBrains. | |
+| 1:30 | Card: "Developed in PyCharm", then the run configuration list (read from `.idea/runConfigurations`) with the Demo one marked "no match data needed", then a card with the Junie guideline "Every stat shows how many games it is based on" and the real Scout line with its n=40 badge ringed | We developed and ran the project in PyCharm. Three shared run configurations: Tests, Serve War Room, and a demo mode that needs no match data. The repository also ships Junie guidelines. One rule: every stat shows how many games it is based on. | |
+| 1:48 | End card: logo, Fearless War Room, "Know what they repeat. Know which champions to save.", the repository | Fearless War Room. Know what the other team repeats, and which champions to save for the last games. | |
 
 Notes:
 - The draft run takes our bans and picks from the suggestion list and clicks the opponent's in by hand. The rest of the draft is filled with placeholder picks so the lock step can be shown. There is no objective or vision decision in this run.
