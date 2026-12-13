@@ -33,7 +33,7 @@ It answers the two questions in the category brief: which pick and ban habits re
 
 ## JetBrains tools used and what each did
 
-- **PyCharm:** we developed and ran the project in PyCharm. The repo ships two shared run configurations, so anyone who opens it gets the same setup. **Tests** runs the full test suite, and **Serve War Room** starts the app. We used PyCharm's test runner to check changes. `warroom.http` holds one request per server endpoint for the PyCharm HTTP Client, and a test runs every request against the server.
+- **PyCharm:** we developed and ran the project in PyCharm. The repo ships three shared run configurations, so anyone who opens it gets the same setup. **Tests** runs the full test suite, **Serve War Room (Demo)** starts the app on made-up data with no setup, and **Serve War Room** starts it on real data. We used PyCharm's test runner to check changes. `warroom.http` holds one request per server endpoint for the PyCharm HTTP Client, and a test runs every request against the server.
 - **Junie:** `.junie/guidelines.md` gives Junie the project rules: never commit the GRID data, run tests on made-up data, no network calls when the app runs, and every number shown to a coach says how many games it rests on. No Junie task has been run yet.
 
 Other AI coding assistants, including Codex and Gemini, are described in `docs/AI_WORKFLOW_STORY.md`.

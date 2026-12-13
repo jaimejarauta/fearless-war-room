@@ -2,17 +2,17 @@
 
 One person built War Room with several AI coding assistants. The main idea: one assistant writes the code, and a different one checks it.
 
-Everything below comes from the commit history (`git log`) and `HANDOFF.md`.
+Everything below comes from the commit history (`git log`).
 
 ## The loop
 
 1. **Write.** An assistant writes a feature and its tests.
 2. **Audit.** A different assistant reads the whole repo with read-only access and lists bugs, rule breaks and claims the code does not support. It does not see how the first assistant reasoned.
-3. **Check.** Each finding is checked against the code and the real data first. Some are rejected. `HANDOFF.md` lists the rejected ones for round 10, with the reason.
+3. **Check.** Each finding is checked against the code and the real data first. Some are rejected. Rejected findings are not acted on.
 4. **Test first.** For each real finding, we first write a test that fails, then the fix. The test must pass before the commit.
 5. **Repeat.** The history has 14 audit rounds (`Round 4` to `Audit 12` in the commit titles), plus one review before the first commit.
 
-Before any code, Gemini (free tier) also scored three candidate ideas. See `docs/IDEA.md`.
+Before any code, Gemini (free tier) also compared three candidate ideas.
 
 ## What the audits changed
 
@@ -26,17 +26,15 @@ Before any code, Gemini (free tier) also scored three candidate ideas. See `docs
 ## PyCharm
 
 - We developed and ran the project in PyCharm.
-- Two shared run configurations are committed in `.idea/runConfigurations`: **Tests** runs the test suite, and **Serve War Room** starts the app. Anyone who opens the repo gets the same setup.
+- Three shared run configurations are committed in `.idea/runConfigurations`: **Tests** runs the test suite, **Serve War Room (Demo)** starts the app on made-up data (no match data needed), and **Serve War Room** starts it on real data. Anyone who opens the repo gets the same setup.
 - `warroom.http` holds one request per server endpoint for the PyCharm HTTP Client. A test runs every request against the server, so the file stays correct.
 
-<!-- [OWNER: add one PyCharm debugging result you really saw, for example what a breakpoint in warroom/ingest.py showed during `warroom build --limit 5`. Delete this comment if you skip it.] -->
 
 ## Junie
 
 - `.junie/guidelines.md` gives Junie the project rules: never commit the GRID data, run tests on made-up data, no network calls when the app runs, and every number shown to a coach says how many games it rests on.
-- No Junie task has been run yet, so none is claimed here.
+- No Junie task has been run, so none is claimed here. The file is there for contributors who use Junie.
 
-<!-- [OWNER: if you run a Junie task, replace the line above with what you asked, what Junie changed, and whether the tests passed. Otherwise delete this comment.] -->
 
 ## What worked and what did not
 

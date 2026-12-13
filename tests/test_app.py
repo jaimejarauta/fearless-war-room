@@ -514,7 +514,7 @@ def _js(expr: str):
     if not shutil.which("node"):
         pytest.skip("needs node")
     html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
-    helpers = "\n".join(l for l in html.splitlines() if l.startswith(("const myTeam=", "const blocked=")))
+    helpers = "\n".join(l for l in html.splitlines() if l.startswith(("const myTeam=", "const blocked=", "const seriesOver=")))
     out = subprocess.run(["node", "-e", helpers + f"\nconsole.log(JSON.stringify({expr}))"], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
@@ -812,6 +812,8 @@ def test_shared_pycharm_serve_configuration_runs_the_module():
     o = {e.get("name"): e.get("value") for e in ET.parse(root / ".idea/runConfigurations/Serve_War_Room.xml").iter("option")}
     # in module mode PyCharm runs `python -m SCRIPT_NAME PARAMETERS`
     assert o["MODULE_MODE"] == "true" and o["SCRIPT_NAME"] == "warroom.cli" and o["PARAMETERS"] == "serve"
+    d = {e.get("name"): e.get("value") for e in ET.parse(root / ".idea/runConfigurations/Serve_War_Room_Demo.xml").iter("option")}
+    assert d["MODULE_NAME"] == "warroom.cli" and d["PARAMETERS"] == "serve --demo"
 
 
 def test_video_voice_and_captions_do_not_name_the_game():
@@ -947,3 +949,9 @@ def test_synthetic_game5_has_forty_locks(core):
     plan = core.series_plan({"my_team": x["blue"], "opp_team": x["red"], "locked": x["locked"], "played": 4})
     assert plan["games_left"] == 1
     assert not set(x["locked"]) & {o["champion"] for v in plan["roles"].values() for o in v["options"]}
+
+
+def test_best_of_three_ends_at_three_games_and_is_sent_to_the_api():
+    assert _js("[seriesOver(1,3),seriesOver(2,3),seriesOver(3,5),seriesOver(4,5)]") == [False, True, False, True]
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert "best_of:same?ST.bo:5" in html and "best_of:ST.bo" in html and "Bo3" in html and "up to ${left}" in html

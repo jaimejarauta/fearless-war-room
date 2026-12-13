@@ -24,7 +24,7 @@ cards = {
     "run": page('<h3>Run it</h3><pre style="font-size:40px;line-height:1.6">' + "\n".join(f'{c:<25}<span style="color:#7d8b99"># {w}</span>' for c, w in run) + '</pre><small>Python 3.12 or newer. The match data stays outside the repo.</small>'),
     "end": page('<div class="bar"></div><h1>Fearless War Room</h1><h2>github.com/jaimejarauta/fearless-war-room</h2><small style="margin-top:60px">Built with AI coding assistants. Official GRID data. Offline, no paid service.</small>'),
     "rc": page('<h3>Shared run configurations</h3>' + "".join(f'<div style="{big}">{n}</div>' for n in sorted(names, reverse=True)) + '<small>committed in .idea/runConfigurations</small>'),
-    "junie": page(f'<h3>.junie/guidelines.md</h3><div style="font-size:84px;line-height:1.25;max-width:1500px;font-weight:500">{rule}.</div><small style="margin-top:50px">one of the project rules Junie follows</small>'),
+    "junie": page(f'<h3>.junie/guidelines.md</h3><div style="font-size:84px;line-height:1.25;max-width:1500px;font-weight:500">{rule}.</div><small style="margin-top:50px">one of the project rules, written for contributors using Junie</small>'),
 }
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1920, "height": 1080})

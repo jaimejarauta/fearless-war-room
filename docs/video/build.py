@@ -11,7 +11,7 @@ import narration as N
 
 HERE = Path(__file__).parent; B = HERE / "build"; OUT = HERE / "out"; OUT.mkdir(exist_ok=True); (B / "seg").mkdir(exist_ok=True); (B / "caps").mkdir(exist_ok=True)
 W, H, FPS, SR, BAND = 1920, 1080, 30, 24000, 100
-sh = lambda *a: subprocess.run([str(x) for x in a], check=True)
+sh = lambda *a: subprocess.run([str(x) for x in (a[:1] + ("-threads", 2) + a[1:] if a[0] == "ffmpeg" else a)], check=True)
 probe = lambda f: float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]))
 ZW, ZH = 1742, 980  # the screen area; the rest of the 1920x1080 frame is dark and holds the caption
 PAD = f"pad={W}:{H}:(ow-iw)/2:0:#0f1216,fps={FPS},format=yuv420p"
@@ -89,7 +89,7 @@ PIECES = [
 # (piece, from, to in seconds into the piece, measured box, point inside it (fx, fy), text, strings that must be on screen in that box,
 #  where the note sits: "above" the box (below it if there is no room) or "right" of the point, "right170" with a 170 px line)
 CALLOUTS = [
-    (1, R("scout", 2, SC, 1.0), R("scout", 3, SC, -1.7), "rakan_b", 1.0, .5, "Won 7 of those 9 games", ["won 7/9"], "right170"),
+    (1, R("scout", 2, SC, 1.0), R("scout", 3, SC, -1.7), "rakan_b", 1.0, 1.0, "Won 7 of those 9 games", ["won 7/9"], "right170"),
     (1, R("scout", 3, SC, 1.6), R("scout", 3, SC, 7.6), "herald", .145, .83, "One minute before their usual first Herald", ["15:08", "16.1 min"], "right"),
     (2, 1.0, 4.6, "early", .5, .5, "Early: they often take it, so we play it first", ["early"], "above"),
     (2, 5.0, R("plan", 2, S("plan"), 0.5), "contest", .08, .5, "13%: how often they pick it, plus half how often they ban it", ["13%"], "above"),

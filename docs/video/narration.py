@@ -42,8 +42,8 @@ NARR = {
     ],
     "jetbrains": [
         P("We developed and ran the project in [PyCharm](/pˈIʧɑɹm/)."),
-        P("Two shared run configurations, Tests and Serve War Room, give everyone the same setup."),
-        P("[Junie](/ʤˈuni/) follows the project rules in dot junie slash guidelines.", "Junie follows the project rules in .junie/guidelines.md."),
+        P("Three shared run configurations, Tests, Serve War Room, and a demo mode that needs no match data, give everyone the same setup."),
+        P("The repository also ships [Junie](/ʤˈuni/) guidelines for contributors, in dot junie slash guidelines.", "The repository also ships Junie guidelines for contributors, in .junie/guidelines.md."),
     ],
     "end": [
         P("It runs on a laptop, offline, with no paid service. AI coding assistants helped build it."),

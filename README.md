@@ -110,7 +110,7 @@ The GRID data is licensed only for this hackathon. It is **never committed here*
 
 ## JetBrains tools
 
-- **PyCharm:** open the folder, set the interpreter to a virtual environment where `pip install -e '.[dev]'` has run, and use the two shared run configurations in `.idea/runConfigurations`. **Tests** runs the test suite. **Serve War Room** starts the app (it needs the cache from `warroom build`).
+- **PyCharm:** open the folder, set the interpreter to a virtual environment where `pip install -e '.[dev]'` has run, and use the three shared run configurations in `.idea/runConfigurations`. **Tests** runs the test suite. **Serve War Room (Demo)** starts the app on made-up data, so it works right after opening the repo. **Serve War Room** starts it on real data (it needs the cache from `warroom build`).
 - **HTTP Client:** `warroom.http` holds one request per server endpoint. Start Serve War Room, then run them from PyCharm.
 - **Junie:** `.junie/guidelines.md` gives Junie the project rules.
 
@@ -118,6 +118,6 @@ The GRID data is licensed only for this hackathon. It is **never committed here*
 
 ## Layout
 
-`warroom/` the Python package, `web/index.html` the page, `tests/`, and `docs/` (rules, data notes, idea, reference, video script, Devpost text, AI workflow story).
+`warroom/` the Python package, `web/index.html` the page, `tests/`, and `docs/` (rules, data notes, reference, video script, Devpost text, AI workflow story).
 
 MIT licence (`LICENSE`).

@@ -63,17 +63,17 @@ Now let's see how to run it. Install it, read the match data once, and start the
 We developed and ran the project in PyCharm.
 
 17
-00:01:34,084 --> 00:01:39,528
-Two shared run configurations, Tests and Serve War Room, give everyone the same setup.
+00:01:34,084 --> 00:01:42,142
+Three shared run configurations, Tests, Serve War Room, and a demo mode that needs no match data, give everyone the same setup.
 
 18
-00:01:40,028 --> 00:01:43,621
-Junie follows the project rules in .junie/guidelines.md.
+00:01:42,642 --> 00:01:48,332
+The repository also ships Junie guidelines for contributors, in .junie/guidelines.md.
 
 19
-00:01:45,333 --> 00:01:50,912
+00:01:50,033 --> 00:01:55,612
 It runs on a laptop, offline, with no paid service. AI coding assistants helped build it.
 
 20
-00:01:51,412 --> 00:01:55,872
+00:01:56,112 --> 00:02:00,572
 Fearless War Room. The code is public. Thank you, Cloud9 and JetBrains.
