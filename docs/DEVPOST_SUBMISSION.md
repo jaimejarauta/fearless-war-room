@@ -41,7 +41,7 @@ Other AI coding assistants, including Codex and Gemini, are described in `docs/A
 ## Links
 
 - Repo (public, MIT): https://github.com/jaimejarauta/fearless-war-room
-- Demo video (YouTube, under 3 minutes): https://youtu.be/ot2pQaJY74Y
+- Demo video (YouTube, 1:47): https://youtu.be/o1TRRdW6nM4
 - Working build: the repo with install steps (README quickstart). The data comes from the official starter repo, with no key needed. A `--demo` mode runs on made-up data without it.
 - Bonus (Best AI-Powered Workflow Story): https://github.com/jaimejarauta/fearless-war-room/blob/main/docs/AI_WORKFLOW_STORY.md
 
