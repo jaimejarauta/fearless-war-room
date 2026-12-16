@@ -34,3 +34,5 @@ docs/video/__pycache__/
 HANDOFF.md
 OWNER_STEPS.md
 START_HERE.md
+.idea/*
+!.idea/runConfigurations/
