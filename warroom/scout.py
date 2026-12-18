@@ -199,6 +199,67 @@ def fearless_profile(records, team_id) -> dict:
             "game1_of_game3_series": rate(*g1_in_g3), "game3_of_game3_series": rate(*g3_in_g3)}
 
 
+TILT_MIN = 8  # games needed in each group before comparing at all
+
+
+def _next_games(records, team_id=None):
+    """Each game that follows the team's previous game in the same series, tagged with how that previous game went.
+    With no team_id, every team's games (the league line). Records walk in date order, so 'so far' never looks ahead."""
+    seen: dict[str, Counter] = defaultdict(Counter)  # team -> its picks so far
+    prev: dict[tuple, dict] = {}  # (series, team) -> its previous game
+    out = []
+    for r in sorted(records, key=lambda r: (r["date"], r["game_in_series"])):
+        for s in ("blue", "red"):
+            t = r[s]["team_id"]
+            if team_id not in (None, t):
+                continue
+            picks = [d["champion"] for d in r["draft"] if d["action"] == "pick" and d["side"] == s]
+            p = prev.get((r["series_id"], t))
+            if p and p["game"] == r["game_in_series"] - 1 and picks:
+                comfort = {c for c, _ in seen[t].most_common(10)} if sum(seen[t].values()) >= 50 else None
+                out.append({"after": "win" if p["won"] else "loss", "game": r["game_in_series"], "won": r["winner_side"] == s,
+                            "first_selection": next(d["side"] for d in r["draft"] if d["action"] == "pick") == s,
+                            "comfort_open": None if comfort is None else picks[0] in comfort, "picks": picks})
+            prev[(r["series_id"], t)] = {"game": r["game_in_series"], "won": r["winner_side"] == s}
+            seen[t].update(picks)
+    return out
+
+
+def tilt(records, team_id) -> dict:
+    """How the team drafts in the game right after it lost one, next to the game right after it won one (same series, all history).
+
+    Three tells: who had first selection (the team that just lost usually gets the choice, so its own pick is compared with
+    the league), whether they won, and whether their first pick of the game was one of their 10 most picked champions so far.
+    Later games of a Fearless series lock comfort champions for everyone, so each group shows its average game number."""
+    games = _next_games(records, team_id)
+    g = {k: [x for x in games if x["after"] == k] for k in ("loss", "win")}
+    league = [x for x in _next_games(records) if x["after"] == "loss"]
+    league_fs = sum(x["first_selection"] for x in league) / len(league) if league else None
+
+    def r_(rows, key):
+        v = [x[key] for x in rows if x[key] is not None]
+        return rate(sum(v), len(v))
+
+    def verdict(a, b=None, p=None):
+        if a["n"] < TILT_MIN or (b is not None and b["n"] < TILT_MIN):
+            return "not enough data"
+        if b is None:
+            return "clear difference" if p is not None and not a["lo"] <= p <= a["hi"] else "no clear difference"
+        return "clear difference" if a["lo"] > b["hi"] or b["lo"] > a["hi"] else "no clear difference"
+
+    fs = r_(g["loss"], "first_selection")
+    tells = [{"key": "first_selection", "what": "had first selection", "after_loss": fs, "after_win": r_(g["win"], "first_selection"),
+              "league_after_loss": league_fs, "verdict": verdict(fs, p=league_fs)}]
+    for key, what in (("won", "won that game"), ("comfort_open", "opened with a top-10 champion")):
+        a, b = r_(g["loss"], key), r_(g["win"], key)
+        tells.append({"key": key, "what": what, "after_loss": a, "after_win": b, "verdict": verdict(a, b)})
+    groups = {k: {"games": len(v), "avg_game": round(sum(x["game"] for x in v) / len(v), 1) if v else None,
+                  "top_picks": [{"champion": c, "count": n} for c, n in Counter(c for x in v for c in x["picks"]).most_common(4)]}
+              for k, v in g.items()}
+    return {"after_loss": groups["loss"], "after_win": groups["win"], "min_games": TILT_MIN, "tells": tells,
+            "enough": min(len(v) for v in g.values()) >= TILT_MIN}
+
+
 def macro(records, team_id, patch=None, last_n=None, side=None) -> dict:
     games = team_games(records, team_id, patch, last_n, side)
     n = len(games)

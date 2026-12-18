@@ -34,6 +34,8 @@ The examples below are Team Liquid's last 40 games, from the real data.
    - Real answer: they picked Rakan in 9 of 40 games and won 7 of those. They won all 6 games where they picked Naafiri.
    - It also reads the early game: they took the first Herald in 29 of 39 games, but the first Void Grubs in only 15 of 40.
    - It shows where their jungler usually is at 1:30, 2:30 and 3:15, and each player's champion pool.
+   - It compares the game right after they lose with the game right after they win: who had first selection, whether they won, and whether they opened with a comfort champion. Below 8 games in either group it says "not enough data".
+   - Real answer: after losing a game, most teams take first selection next (79% across the league). G2 took it in only 9 of 20, so expect to get first pick against them after you win one.
    - With this, you can prepare for their habits and see how much evidence is behind each one.
 2. **Which of our champions do we play early, and which do we save?** (Series plan tab)
    - For each role, it tags our champions as early, hold or contested.
@@ -41,6 +43,8 @@ The examples below are Team Liquid's last 40 games, from the real data.
    - It warns when a role has fewer champions we have played at least twice than games left.
    - Real answer for Cloud9 against Liquid: play Gnar early in top, hold Camille.
    - With this, you can plan five drafts at once instead of one at a time.
+   - **If the series goes the distance:** above the plan, the app plays the rest of the series 2,000 times. The opponent bans and picks from its own habits, we follow the plan, and Fearless locks carry over. It then says how often each role has none of its plan champions left in each game.
+   - Real answer for Cloud9 against Liquid: if it reaches game 5, our jungler has none of his five plan champions left in 68% of simulated series. The inputs and assumptions sit under the number.
 3. **What do we ban or pick right now?** (Draft board tab)
    - Click bans and picks as the draft happens. The board suggests the next ban or pick and shows a live win chance.
    - When a game ends, lock it: its champions are gone for the rest of the series.
@@ -102,7 +106,8 @@ The formulas, the model test and the full list of limits are in [docs/REFERENCE.
 - **Small samples.** Many findings rest on a few games. Read them as leads, not rules.
 - **Jungle positions are samples, not paths.** The data logs a position when a player acts, so many games have no reading at a given minute. Each line says how many it rests on.
 - **Roles can be wrong.** A champion played in several roles can be placed in the wrong one. On the draft board, you can set our roles by hand. The opponent's roles are guesses and are not shown.
-- **The plan does not simulate the opponent.** It ranks our champions by how often the opponent takes them.
+- **The simulation plays habits, not a coach.** The opponent picks from its own history; it does not plan against our pool. Game results are not simulated, so each number reads "if the series reaches that game".
+- **Most teams show no tilt.** Across the 34 teams with enough games, none won clearly more or less after a loss, and none changed their comfort openers clearly. The only clear tells are about first selection.
 
 ## Data licence
 

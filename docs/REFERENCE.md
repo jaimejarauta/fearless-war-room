@@ -45,6 +45,24 @@ The model is trained on the first 70% of games and tested on the next 30%, from 
 - Each square is one of our games on a champion, filled if we won. Past ten games, the ten squares keep the same win share and the label gives the real record.
 - The border style (solid, dashed, dotted) repeats the words early, hold and contested, so the page does not rely on colour.
 
+## Series simulator (`warroom/simulate.py`)
+
+Plays the rest of a best-of-N 2,000 times with a fixed seed, starting from the board's locks.
+
+- Opponent picks: one champion per role. The weight of a champion is its (champion, role) count in the opponent's last 40 games, shrunk toward the league's share of that role with a prior worth 8 games, so it can still pick off-history champions.
+- Bans: each side draws five from its own bans over games with a full ban log. Bans last one game.
+- Our picks: the five plan champions per role, early and contested first, hold last. The comparison spends the best score first. When none is open, the role goes off plan and we do not guess the champion.
+- Pick order is the standard 10-pick order; who picks first is a coin flip each game. Both teams fill roles in a random order.
+- Output per role and game: the share of simulated series where the role had no plan champion left; and which plan champions the opponent most often picks before we play them.
+
+## Tilt tells (`scout.tilt`)
+
+Every game that follows the team's previous game in the same series, split by that game's result, over all history, in date order.
+
+- First selection after a loss is compared with the league (the team that just lost usually chooses). A clear call needs the 95% Wilson range to leave out the league rate.
+- Win rate and "opened with a top-10 champion" (their first pick was one of their 10 most picked before that game, once they have 50 picks) compare after-loss with after-win. A clear call needs the two 95% ranges not to overlap.
+- Below 8 games in a group: "not enough data".
+
 ## Limits in full
 
 - The draft adds no measurable predictive gain over team strength (see the model test). The model is there to explain a draft, not to call a winner.
@@ -54,5 +72,7 @@ The model is trained on the first 70% of games and tested on the next 30%, from 
 - Fearless detection is inferred from picks, not from event metadata. Two games with no repeat is weaker evidence than three.
 - Objective timings exist only where the feed carries them, so some rates show no sample.
 - Jungle positions are logged when a player acts, so each reading is a sample near that time, not a path. Many games have no reading at a given minute, and every line says how many it rests on.
-- The series plan ranks our champions. It does not simulate the opponent's replies.
+- The series simulator plays the opponent's habits, not its strategy: it does not ban or pick against our pool on purpose, so the real risk can be higher. It does not simulate game results.
+- The simulator spends one plan champion per role per game, so with five per role the last game rests on one champion. The number measures how often that last one is gone; a team that plays outside the plan earlier changes it.
+- Tilt tells mix Fearless and non-Fearless series, and later games lock comfort picks for everyone. Each group shows its average game number for that reason.
 - In the demo video, the draft is completed with placeholder picks so the lock step can be shown.

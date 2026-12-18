@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from . import model as M
 from . import recommend as R
 from . import scout as S
+from .simulate import simulate_series
 from .fearless import FearlessSeries, picks_of, series_starts
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -68,6 +69,7 @@ class Core:
                 "jungle_map": S.jungle_map(self.records, tid, last_n=last_n, side=side),
                 "fearless": S.fearless_profile(self.records, tid),  # always both sides: series-level
                 "tendencies": S.tendencies(self.records, tid, last_n=last_n),
+                "tilt": S.tilt(self.records, tid),  # all history: one game per series step is too few for a window
                 "insights": R.insights(self.records, tid, my_team, last_n, side=side, ours=ours)}
 
     def series_list(self) -> list[dict]:
@@ -95,6 +97,17 @@ class Core:
             raise KeyError("pick two different known teams")
         return R.plan_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
                             played=body.get("played"), best_of=body.get("best_of", 5))
+
+    def simulate(self, body: dict) -> dict:
+        """Monte Carlo of the rest of the series: how often each role runs out of its five plan champions."""
+        me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
+        if not me or not opp or me == opp:
+            raise KeyError("pick two different known teams")
+        n = int(body.get("n_sims", 2000))
+        if not 1 <= n <= 20000:
+            raise ValueError("n_sims must be between 1 and 20000")
+        return simulate_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
+                               best_of=body.get("best_of", 5), played=body.get("played"), n_sims=n)
 
     def backtest(self) -> dict:
         with self._lock:
@@ -255,6 +268,8 @@ def make_handler(core: Core):
                     return self._json(core.draft(body))
                 if self.path == "/api/plan":
                     return self._json(core.series_plan(body))
+                if self.path == "/api/simulate":
+                    return self._json(core.simulate(body))
                 if self.path == "/api/pool":
                     return self._json(core.pool_health(body))
                 self._json({"error": "not found"}, 404)
