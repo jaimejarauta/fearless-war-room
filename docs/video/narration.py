@@ -66,7 +66,7 @@ NARR_V2 = {
         P(f"Now one decision. If we play {NAAF} in game 1, what is left?"),
         P(f"{WUK} is the one most likely to survive."),
         P("The table shows, for each champion, how often it is still open at our game 5 pick."),
-        P("Play any of the five in game 1, and none is open in game 5 in about 7 series in 10. Play someone outside the five, and that drops to 38%."),
+        P("Play any of the five in game 1, and none is open in game 5 in about 7 series in 10. Play someone outside the five, and that drops to 37%."),
         P("The honest result is that using any of the five early costs about the same. The picture is the contrast with playing outside them."),
         P("Change the pick, and the answer changes."),
         P("Every number shows what it assumes."),

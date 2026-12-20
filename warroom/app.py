@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from . import model as M
 from . import recommend as R
 from . import scout as S
-from .simulate import save_one_pick, simulate_series
+from .simulate import N_SIMS, save_one_pick, simulate_series
 from .fearless import FearlessSeries, picks_of, series_starts
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -120,7 +120,7 @@ class Core:
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
         if not me or not opp or me == opp:
             raise KeyError("pick two different known teams")
-        n = int(body.get("n_sims", 2000))
+        n = int(body.get("n_sims", N_SIMS))
         if not 1 <= n <= 20000:
             raise ValueError("n_sims must be between 1 and 20000")
         return simulate_series(recs, mdl, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
@@ -132,7 +132,7 @@ class Core:
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
         if not me or not opp or me == opp:
             raise KeyError("pick two different known teams")
-        n = int(body.get("n_sims", 1000))
+        n = int(body.get("n_sims", N_SIMS))
         if not 1 <= n <= 20000:
             raise ValueError("n_sims must be between 1 and 20000")
         return save_one_pick(recs, mdl, me, opp, body.get("role", "jng"), set(body.get("locked", [])), body.get("last_n", 40),

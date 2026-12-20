@@ -25,6 +25,8 @@ TRIES = 60  # draws from a stream before falling back to an exact draw from what
 GENERIC_N = 30  # league-popular champions per role kept as a last-resort fallback
 
 
+N_SIMS = 2000   # one count for the series simulation and the save-one-pick view
+
 def _sampler(weights: dict[str, float]):
     pop = list(weights)
     cum, t = [], 0.0
@@ -155,7 +157,7 @@ def _play(ctx, order, scen, tag, forced=None):
 
 
 def simulate_series(records, model, my_team, opp_team, locked: set[str] | None = None, last_n: int = 40,
-                    best_of: int = 5, played: int | None = None, n_sims: int = 2000, seed: int = 0, players: dict | None = None) -> dict:
+                    best_of: int = 5, played: int | None = None, n_sims: int = N_SIMS, seed: int = 0, players: dict | None = None) -> dict:
     ctx = _context(records, model, my_team, opp_team, locked, last_n, best_of, played, players)
     orders, games = _orders(ctx), ctx["games"]
     off = {name: {role: Counter() for role in ROLES} for name in orders}
@@ -201,7 +203,7 @@ def _assumptions(ctx, n_sims, seed):
 
 
 def save_one_pick(records, model, my_team, opp_team, role: str = "jng", locked: set[str] | None = None, last_n: int = 40,
-                  best_of: int = 5, played: int | None = None, n_sims: int = 1000, seed: int = 0, players: dict | None = None) -> dict:
+                  best_of: int = 5, played: int | None = None, n_sims: int = N_SIMS, seed: int = 0, players: dict | None = None) -> dict:
     """Which of the five named champions for `role` is still open in the last game, depending on which one we spend in the
     next game. One variant per named champion, plus 'someone outside the five'. All variants face the same scenarios."""
     if role not in ROLES:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Recut of the demo (docs/VIDEO_RECUT_PLAN.md): save one jungle pick for game 5. Needs `warroom serve` on :8780 and the Kokoro wavs from
-`VIDEO=v2 python tts.py`. Records the real app (?anon=1) with the actions timed to the narration, then assembles out/fearless-war-room-demo-v2.mp4.
+`VIDEO=v2 python tts.py`. Records the real app (?anon=1) with the actions timed to the narration, then assembles out/fearless-war-room-demo-v3.mp4.
   VIDEO=v2 python tts.py && uv run --no-project --with playwright python recut.py"""
 import hashlib, json, re, shutil, subprocess, time, wave
 from pathlib import Path
@@ -65,7 +65,7 @@ def sc_save(pg): pg.evaluate("document.querySelector('#p_save').scrollIntoView({
 def sc_save_show(pg, show):
     rect(pg, "ctl", "#p_save .controls"); rect(pg, "sum", "#sv_out p"); rect(pg, "tbl", "#sv_out table"); rect(pg, "wk", "#sv_out tr:has-text('Wukong')"); rect(pg, "out", "#sv_out")
     s = M["texts"]["sum"]; m = re.search(r"None of the five is open in (\d+)%, against (\d+)%", s)
-    assert 65 <= int(m.group(1)) <= 75 and int(m.group(2)) == 38 and "most likely to survive to game 5 is Wukong" in s, s   # what the narration says
+    assert 65 <= int(m.group(1)) <= 75 and int(m.group(2)) == 37 and "most likely to survive to game 5 is Wukong" in s, s   # what the narration says
     at(pg, show, off("save", 5, .1)); pg.select_option("#sv_spend", "Poppy")
     at(pg, show, off("save", 5, 1.2)); pg.select_option("#sv_spend", "Wukong")
     at(pg, show, off("save", 6, .3)); pg.click("#p_save details summary"); pg.wait_for_timeout(300); rect(pg, "inp", "#p_save details")
@@ -99,8 +99,8 @@ def zoom_vf(kfs, rects, move=1.4):
         t, tg, fx, fy, z = k[:5]
         if tg is None: cx, cy, z = fx, fy, z or 1.0
         else:
-            x, y, w, h = rects[tg]; cx, cy = x + fx * w, y + fy * h; z = z or min(ZW / (w * 1.12), ZH / (h * 1.4))
-        P.append((t, cx, cy, min(z, 2.6), None))
+            x, y, w, h = rects[tg]; cx, cy = x + fx * w, y + fy * h; z = ZW / (w * 1.06) if z == "w" else (z or min(ZW / (w * 1.12), ZH / (h * 1.4)))   # "w": fit the width, so no line is cut at the sides
+        P.append((t, cx, cy, max(1.0, min(z, 2.6)), None))
     ex = lambda i: smooth([(p[0], p[i], p[4]) for p in P], move)
     return (f"scale={1920 * K}:{1080 * K}:flags=bicubic,zoompan=z='{ex(3)}':x='max(0,min(iw-iw/zoom,{K}*({ex(1)})-iw/zoom/2))':y='max(0,min(ih-ih/zoom,{K}*({ex(2)})-ih/zoom/2))':d=1:s={CW}x{CH}:fps={FPS}")
 
@@ -118,14 +118,14 @@ A.CARDS.update(intro2=intro, end2=end)
 
 info = lambda n: json.loads((B / "shots" / f"{n}.json").read_text())
 R = lambda sc, i, d=0.3: off(sc, i, d)
-Z = lambda sc, i, key, fx=.5, fy=.5, z=None: (R(sc, i), key, fx, fy, z)
+Z = lambda sc, i, key, fx=.5, fy=.5, z="w": (R(sc, i), key, fx, fy, z)
 START = (0.01, None, 960, 540, 1.0)
 PIECES = [
     ("open", "anim:intro2", None),
-    ("table", "table", [START, (1.8, "jng", .5, .5, 1.12)]),
-    ("sim", "sim", [START, Z("sim", 0, "panel", .5, .25, 1.35), Z("sim", 1, "third"), Z("sim", 2, "jrow", .5, .5, 1.8)]),
-    ("save", "save", [START, Z("save", 0, "ctl", .3, .5, 1.5), Z("save", 1, "wk"), Z("save", 2, "tbl"), Z("save", 3, "sum"), Z("save", 4, "out", .5, .5, 1.35), Z("save", 5, "out", .5, .5, 1.35), Z("save", 6, "inp", .5, .3, 1.3)]),
-    ("replay", "replay", [START, (off("replay", 0, 4.0), "series", .5, .5, 1.4)]),
+    ("table", "table", [START, (1.8, "jng", .5, .5, "w")]),
+    ("sim", "sim", [START, Z("sim", 0, "panel", .5, .2), Z("sim", 1, "third"), Z("sim", 2, "jrow")]),
+    ("save", "save", [START, Z("save", 0, "sum", .5, .3), Z("save", 1, "tbl", .5, .9), Z("save", 2, "tbl"), Z("save", 3, "sum", .5, .3), Z("save", 4, "out", .5, .4), Z("save", 5, "out", .5, .4), Z("save", 6, "inp", .5, .3)]),
+    ("replay", "replay", [START, (off("replay", 0, 4.0), "series", .5, .5, 1.0)]),
     ("end", "anim:end2", None),
 ]
 
@@ -167,9 +167,9 @@ if __name__ == "__main__":
     chain, last = [], "0:v"
     for i, (a, b, _) in enumerate(caps):
         chain.append(f"[{last}][{i + 2}:v]overlay=enable='between(t,{a - .05:.3f},{b + .15:.3f})'[v{i}]"); last = f"v{i}"
-    mp4 = OUT / "fearless-war-room-demo-v2.mp4"
+    mp4 = OUT / "fearless-war-room-demo-v3.mp4"
     sh("ffmpeg", "-y", "-loglevel", "error", "-i", B / "silent.mp4", "-i", B / "voice.wav", *ins, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "1:a",
        "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-16:TP=-1.5:LRA=7", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart", mp4)
     ts = lambda x: f"{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x % 1 * 1000):03d}"
-    (OUT / "captions-v2.srt").write_text("\n".join(f"{i + 1}\n{ts(a)} --> {ts(b)}\n{c}\n" for i, (a, b, c) in enumerate(caps)))
+    (OUT / "captions-v3.srt").write_text("\n".join(f"{i + 1}\n{ts(a)} --> {ts(b)}\n{c}\n" for i, (a, b, c) in enumerate(caps)))
     print(f"{mp4} {probe(mp4):.1f}s")
