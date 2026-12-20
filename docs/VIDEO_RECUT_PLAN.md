@@ -1,6 +1,6 @@
 # Video recut plan (save one Game 5 pick)
 
-Not cut yet; no video was recorded or uploaded. The live video (v4, 1:47) stays until the owner re-cuts it. Submissions can be edited until 2027-01-12 11:00 PST (20:00 Madrid); re-read https://cloud9.devpost.com/rules by hand first. Target 1:50 to 2:15, same style as `docs/VIDEO_SCRIPT.md`: `?anon=1`, one sentence per caption, at most three numbers, plain words. Rebuild the cache first and re-read every number (fixed seed, so they are stable for one cache).
+Done 2026-12-20: v3 (1:36, out/fearless-war-room-demo-v3.mp4, commit 3eefb54) uploaded unlisted as https://youtu.be/k87680vyV0c and set as the Devpost video. Old v4 o1TRRdW6nM4 superseded. Submissions can be edited until 2027-01-12 11:00 PST (20:00 Madrid).
 
 Idea: one decision a coach can repeat. Cut the win gauge, the G2 after-loss story and the tab tour.
 
