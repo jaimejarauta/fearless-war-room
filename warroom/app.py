@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from . import model as M
 from . import recommend as R
 from . import scout as S
-from .simulate import simulate_series
+from .simulate import save_one_pick, simulate_series
 from .fearless import FearlessSeries, picks_of, series_starts
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -39,6 +39,21 @@ class Core:
         self.model = M.DraftModel.fit(records)
         self._backtest = None
         self._lock = threading.Lock()
+        self._views: dict[str, tuple] = {}
+
+    def _view(self, as_of: str | None = None):
+        """(records, model) as they stood before `as_of`: a replay of a played game must not see that game or anything later."""
+        if not as_of:
+            return self.records, self.model
+        if not isinstance(as_of, str):
+            raise ValueError("as_of must be a date string")
+        with self._lock:
+            if as_of not in self._views:
+                recs = [r for r in self.records if r["date"] < as_of]
+                if len(recs) < 10:
+                    raise ValueError("too few games before that date to replay it")
+                self._views[as_of] = (recs, M.DraftModel.fit(recs))
+            return self._views[as_of]
 
     # ----- queries -----
     def meta(self) -> dict:
@@ -92,22 +107,36 @@ class Core:
                  "date": "synthetic", "event": "made-up scenario, not a played series", "synthetic": True}]
 
     def series_plan(self, body: dict) -> dict:
+        recs, mdl = self._view(body.get("as_of"))
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
         if not me or not opp or me == opp:
             raise KeyError("pick two different known teams")
-        return R.plan_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
-                            played=body.get("played"), best_of=body.get("best_of", 5))
+        return R.plan_series(recs, mdl, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
+                            played=body.get("played"), best_of=body.get("best_of", 5), players=body.get("players"))
 
     def simulate(self, body: dict) -> dict:
         """Monte Carlo of the rest of the series: how often each role runs out of its five plan champions."""
+        recs, mdl = self._view(body.get("as_of"))
         me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
         if not me or not opp or me == opp:
             raise KeyError("pick two different known teams")
         n = int(body.get("n_sims", 2000))
         if not 1 <= n <= 20000:
             raise ValueError("n_sims must be between 1 and 20000")
-        return simulate_series(self.records, self.model, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
-                               best_of=body.get("best_of", 5), played=body.get("played"), n_sims=n)
+        return simulate_series(recs, mdl, me, opp, set(body.get("locked", [])), body.get("last_n", 40),
+                               best_of=body.get("best_of", 5), played=body.get("played"), n_sims=n, players=body.get("players"))
+
+    def save_pick(self, body: dict) -> dict:
+        """'Save one pick': spend each named champion of one role in the next game and see what is left for the last game."""
+        recs, mdl = self._view(body.get("as_of"))
+        me, opp = S.find_team(self.records, body["my_team"]), S.find_team(self.records, body["opp_team"])
+        if not me or not opp or me == opp:
+            raise KeyError("pick two different known teams")
+        n = int(body.get("n_sims", 1000))
+        if not 1 <= n <= 20000:
+            raise ValueError("n_sims must be between 1 and 20000")
+        return save_one_pick(recs, mdl, me, opp, body.get("role", "jng"), set(body.get("locked", [])), body.get("last_n", 40),
+                             best_of=body.get("best_of", 5), played=body.get("played"), n_sims=n, players=body.get("players"))
 
     def backtest(self) -> dict:
         with self._lock:
@@ -154,16 +183,17 @@ class Core:
     def draft(self, body: dict) -> dict:
         """Score the draft so far and recommend the next action."""
         steps, locked, my_side, first = self.validate_draft(body)
+        recs, mdl = self._view(body.get("as_of"))
         order = draft_order(first)
         blue = S.find_team(self.records, body["blue_team"]) if body.get("blue_team") else None  # id or name, as everywhere else
         red = S.find_team(self.records, body["red_team"]) if body.get("red_team") else None
         picks = {"blue": [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "blue"],
                  "red": [s["champion"] for s in steps if s["action"] == "pick" and s["side"] == "red"]}
         used = {s["champion"] for s in steps if s["champion"]} | locked
-        pred = self.model.predict(blue, red, picks["blue"], picks["red"])
+        pred = mdl.predict(blue, red, picks["blue"], picks["red"])
         step = len(steps)
         nxt = {"done": True}
-        recs, reserve_note = [], None
+        recs_out, reserve_note = [], None
         # our picked champions' roles: the user's own correction wins, then this team's history of the champion
         mine = [s for s in steps if s["action"] == "pick" and s["side"] == my_side]
         my_id = S.find_team(self.records, (blue if my_side == "blue" else red) or "")
@@ -173,7 +203,7 @@ class Core:
         fixed = {c: r for r, c in by_role.items()}
         displaced = [s["champion"] for s in edits if s["champion"] not in fixed]
         note = "Two picks were set to the same role. The one you changed last kept it; the other was placed again." if displaced else None
-        pick_roles = R.assign_picked([s["champion"] for s in mine], R.role_counts(self.records, my_id), fixed)
+        pick_roles = R.assign_picked([s["champion"] for s in mine], R.role_counts(recs, my_id), fixed)
         if step < len(order):
             action, sd = order[step]
             side = SIDE[sd]
@@ -182,28 +212,28 @@ class Core:
             opp_team = red if my_side == "blue" else blue
             if my_team and opp_team and my_team != opp_team:  # the same team on both sides: no matchup to advise on
                 if action == "ban" and side == my_side:
-                    plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked)})
+                    plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked), "as_of": body.get("as_of")})
                     # keep only the plan champions for roles we have not filled yet
                     theirs = [x["champion"] for x in steps if x["action"] == "pick" and x["side"] != my_side]
-                    their_roles = R.assign_picked(theirs, R.role_counts(self.records, opp_team))
-                    recs = R.recommend_bans(self.records, self.model, my_team, opp_team,
+                    their_roles = R.assign_picked(theirs, R.role_counts(recs, opp_team))
+                    recs_out = R.recommend_bans(recs, mdl, my_team, opp_team,
                                             used | R.plan_champions(plan, [r for r in S.ROLES if r not in pick_roles.values()]),
                                             open_roles={r for r in S.ROLES if r not in their_roles.values()})
                 elif action == "pick" and side == my_side:
                     # the series plan holds some champions for later games: do not spend them now unless nothing else is left
                     plan = self.series_plan({"my_team": my_team, "opp_team": opp_team, "locked": sorted(locked),
-                                             "played": len(locked) // 10, "best_of": body.get("best_of", 5)})
+                                             "played": len(locked) // 10, "best_of": body.get("best_of", 5), "as_of": body.get("as_of")})
                     # in the last game nothing is saved for later (the plan labels reserves "play now")
                     held = {o["champion"] for v in plan["roles"].values() for o in v["options"] if o["window"] == "hold"} \
                         if plan["advice"]["keep"] else set()
                     open_r = {r for r in S.ROLES if r not in pick_roles.values()}
-                    recs = R.recommend_picks(self.records, self.model, my_team, used | held, open_roles=open_r)
-                    if not recs and held:
-                        recs = R.recommend_picks(self.records, self.model, my_team, used, open_roles=open_r)
-                        if recs:
+                    recs_out = R.recommend_picks(recs, mdl, my_team, used | held, open_roles=open_r)
+                    if not recs_out and held:
+                        recs_out = R.recommend_picks(recs, mdl, my_team, used, open_roles=open_r)
+                        if recs_out:
                             reserve_note = ("Only champions the series plan keeps for later games are left in this role, "
                                         "so the advice spends one now. That gives up a reserve for the last games.")
-        return {"prediction": pred, "next": nxt, "recommendations": recs, "locked": sorted(locked), "pick_roles": pick_roles,
+        return {"prediction": pred, "next": nxt, "recommendations": recs_out, "locked": sorted(locked), "pick_roles": pick_roles,
                 "first_selection": first, "note": " ".join(n for n in (note, reserve_note) if n) or ("Pick two different teams to get advice." if blue and blue == red else None),
                 "displaced": displaced}
 
@@ -214,7 +244,7 @@ class Core:
         series = FearlessSeries(best_of=5)
         locked = body.get("locked", [])
         series.history = [{"blue": locked, "red": [], "winner": None}] if locked else []
-        pool = S.pool_for_team(self.records, tid, last_n=body.get("last_n", 40))
+        pool = S.pool_for_team(self._view(body.get("as_of"))[0], tid, last_n=body.get("last_n", 40))
         return {"team": tid, "health": series.pool_health(pool)}
 
 
@@ -270,6 +300,8 @@ def make_handler(core: Core):
                     return self._json(core.series_plan(body))
                 if self.path == "/api/simulate":
                     return self._json(core.simulate(body))
+                if self.path == "/api/save_pick":
+                    return self._json(core.save_pick(body))
                 if self.path == "/api/pool":
                     return self._json(core.pool_health(body))
                 self._json({"error": "not found"}, 404)

@@ -6,7 +6,7 @@ from itertools import permutations
 from math import log
 
 from .model import DraftModel
-from .scout import ROLES, dossier, fearless_profile, jungle, macro, pool_for_team, team_games
+from .scout import ROLES, dossier, fearless_profile, jungle, macro, starter_pool, team_games
 from .stats import shrink
 
 
@@ -121,7 +121,7 @@ def window_advice(left: int) -> dict:
                 "early": "Last game: the opponent contests it, so play it only if it is your best pick.",
                 "hold": "Last game: there is nothing left to save it for, so play it if it is your best pick.",
                 "contested": "Last game: the opponent contests it and our edge is below the role median."}
-    return {"spend": spend, "keep": keep, "label": {"early": "early", "hold": "hold", "contested": "contested"},
+    return {"spend": spend, "keep": keep, "label": {"early": "play early", "hold": "save", "contested": "expect competition"},
             "early": f"Opponent contests it more than most of our options in this role: spend it {spend}.",
             "hold": f"Rarely taken by the opponent: should still be open, so keep it {keep}.",
             "contested": "Opponent contests it but our edge on it is below the role median: do not plan around keeping it."}
@@ -133,7 +133,8 @@ def plan_champions(plan, roles=None) -> set[str]:
 
 
 def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] | None = None,
-                last_n: int | None = 40, per_role: int = 5, played: int | None = None, best_of: int = 5) -> dict:
+                last_n: int | None = 40, per_role: int = 5, played: int | None = None, best_of: int = 5,
+                players: dict[str, str] | None = None) -> dict:
     """Series-level Fearless plan: which of our champions to spend early and which to hold for games 3-5.
 
     A champion the opponent contests is lost to us once they pick it in an earlier game, so we play it first
@@ -153,7 +154,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
     opp_bans = Counter(d["champion"] for r, s in full
                        for d in r["draft"] if d["action"] == "ban" and d["side"] == s and d["champion"])
     n, base, cnt, win = _usage(records, my_team, last_n)
-    pool = pool_for_team(records, my_team, last_n=last_n)
+    pool, who = starter_pool(records, my_team, last_n=last_n, players=players)  # one player per role: his games only
 
     def score(c):
         return model.champion_effect(c) + _logit(shrink(win[c], max(cnt[c], 1), base, 6.0)) - _logit(base)
@@ -188,7 +189,7 @@ def plan_series(records, model: DraftModel, my_team, opp_team, locked: set[str] 
                 else:
                     r["window"] = "hold"
         plan[role] = {"options": rows, "depth": deep,
-                      "warning": f"Only {deep} champion(s) with 2+ games here and {left} game(s) left: may need off-pool picks." if deep < left else None}
+                      "player": who[role], "warning": f"Only {deep} champion(s) with 2+ games here and {left} game(s) left: may need off-pool picks." if deep < left else None}
     return {"my_team": my_team, "opp_team": opp_team, "games_left": left, "best_of": best_of, "advice": window_advice(left), "roles": plan}
 
 

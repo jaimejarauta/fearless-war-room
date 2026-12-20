@@ -223,7 +223,7 @@ def test_last_game_labels_say_play_now(core):
     me, opp = [t["id"] for t in core.meta()["teams"]][:2]
     last = core.series_plan({"my_team": me, "opp_team": opp, "played": 4})["advice"]["label"]
     assert last["early"] == last["hold"] == "play now"
-    assert core.series_plan({"my_team": me, "opp_team": opp})["advice"]["label"]["hold"] == "hold"
+    assert core.series_plan({"my_team": me, "opp_team": opp})["advice"]["label"]["hold"] == "save"
 
 
 def _draft_until_my_last_pick(core):
@@ -461,7 +461,8 @@ def test_contest_wording_and_noban_button():
     for f in ("web/index.html", "warroom/brief.py", "README.md"):
         t = (root / f).read_text()
         assert "pick rate" not in t.lower(), f
-    assert "Opp contest score" in (root / "web/index.html").read_text() and "Opp pick or ban" not in (root / "web/index.html").read_text()
+    html = (root / "web/index.html").read_text()
+    assert "Opponent picks / bans" in html and "Opp contest score" not in html  # the main row shows counts, not a ranking number
     assert "d_noban').disabled" in (root / "web/index.html").read_text()
 
 
@@ -955,3 +956,51 @@ def test_best_of_three_ends_at_three_games_and_is_sent_to_the_api():
     assert _js("[seriesOver(1,3),seriesOver(2,3),seriesOver(3,5),seriesOver(4,5)]") == [False, True, False, True]
     html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
     assert "best_of:same?ST.bo:5" in html and "best_of:ST.bo" in html and "Bo3" in html and "up to ${left}" in html
+
+
+def test_series_starts_carry_winners_and_the_replay_cutoff(records):
+    from warroom.fearless import series_starts
+    starts = series_starts(records)
+    assert starts and all(len(x["winners"]) == x["game"] - 1 and x["as_of"].startswith(x["date"]) for x in starts)
+
+
+def test_board_closes_a_finished_series_and_resets_the_format():
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert 'id="d_win"' in html and "ST.won.push" in html and "Series over" in html
+    assert "ST.won=[];ST.asof=null;ST.bo=5;refresh()" in html  # a new matchup is a best of five again, without winners or a cutoff
+
+
+def test_series_over_when_a_team_has_the_majority_of_wins():
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("needs node")
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    helpers = "\n".join(l for l in html.splitlines() if l.startswith(("const wins=", "const won=")))
+    run = lambda won, bo: json.loads(subprocess.run(["node", "-e", f"const ST={{won:{json.dumps(won)},bo:{bo}}};\n{helpers}\nconsole.log(JSON.stringify(won().over))"],
+                                                   capture_output=True, text=True, check=True).stdout)
+    assert run(["a", "a", "a"], 5) and not run(["a", "a", "b"], 5) and run(["a", "b", "a"], 3) and not run(["a", "b"], 3)
+    assert not run([None, None, None], 5)  # unknown winners never close a series
+
+
+def test_series_starts_carry_winners_and_the_replay_cutoff(records):
+    from warroom.fearless import series_starts
+    starts = series_starts(records)
+    assert starts and all(len(x["winners"]) == x["game"] - 1 and x["as_of"].startswith(x["date"]) for x in starts)
+
+
+def test_board_closes_a_finished_series_and_resets_the_format():
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert 'id="d_win"' in html and "ST.won.push" in html and "Series over" in html
+    assert "ST.won=[];ST.asof=null;ST.bo=5;refresh()" in html  # a new matchup is a best of five again, without winners or a cutoff
+
+
+def test_series_over_when_a_team_has_the_majority_of_wins():
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("needs node")
+    html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    helpers = "\n".join(l for l in html.splitlines() if l.startswith(("const wins=", "const won=")))
+    run = lambda w, bo: json.loads(subprocess.run(["node", "-e", f"const ST={{won:{json.dumps(w)},bo:{bo}}};\n{helpers}\nconsole.log(JSON.stringify(won().over))"],
+                                                  capture_output=True, text=True, check=True).stdout)
+    assert run(["a", "a", "a"], 5) and not run(["a", "a", "b"], 5) and run(["a", "b", "a"], 3) and not run(["a", "b"], 3)
+    assert not run([None, None, None], 5)  # unknown winners never close a series

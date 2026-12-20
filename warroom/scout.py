@@ -117,17 +117,25 @@ def dossier(records, team_id, patch=None, last_n=None, side=None, since=None) ->
     }
 
 
-def pool_for_team(records, team_id, since=None, last_n=None) -> dict[str, list[tuple[str, int]]]:
-    """role -> [(champion, n)] merged over the team's players (for Fearless pool pinch)."""
+def starter_pool(records, team_id, since=None, last_n=None, players: dict[str, str] | None = None):
+    """(role -> [(champion, n)], role -> player name) for one player per role: the one with the most games in the window
+    (the starter), or the name given in `players` ({role: name}) when the coach picks a substitute."""
     d = dossier(records, team_id, since=since, last_n=last_n)
-    out = {}
+    pool, who = {}, {}
     for role in ROLES:
-        c = Counter()
-        for p in d["pools"][role][:2]:  # starter plus at most one sub
-            for ch in p["champions"]:
-                c[ch["champion"]] += ch["n"]
-        out[role] = c.most_common()
-    return out
+        rows = d["pools"][role]
+        want = (players or {}).get(role)
+        if want is not None and not any(p["player"] == want for p in rows):
+            raise ValueError(f"{want} has no games in {role} in this window")
+        p = next((p for p in rows if p["player"] == want), None) if want is not None else (rows[0] if rows else None)
+        pool[role] = Counter({c["champion"]: c["n"] for c in p["champions"]}).most_common() if p else []
+        who[role] = p["player"] if p else None
+    return pool, who
+
+
+def pool_for_team(records, team_id, since=None, last_n=None, players=None) -> dict[str, list[tuple[str, int]]]:
+    """role -> [(champion, n)] for the team's starter in each role (see `starter_pool`)."""
+    return starter_pool(records, team_id, since, last_n, players)[0]
 
 
 def tendencies(records, team_id, last_n=None, top_k=4) -> dict:
@@ -160,7 +168,7 @@ def tendencies(records, team_id, last_n=None, top_k=4) -> dict:
 def fearless_profile(records, team_id) -> dict:
     """How a team's drafting changes by game number in Fearless series."""
     idx = series_index(records)
-    rows = defaultdict(lambda: {"games": 0, "wins": 0, "new_champs": 0, "picks": 0, "pick_counter": Counter()})
+    rows = defaultdict(lambda: {"games": 0, "wins": 0, "new_champs": 0, "picks": 0, "pick_counter": Counter(), "open": Counter()})
     n_series = 0
     g1_in_g3, g3_in_g3 = [0, 0], [0, 0]  # games 1 and 3 of the series with both recorded: the fair comparison for game 3
     for sid, gl in idx.items():
@@ -170,6 +178,8 @@ def fearless_profile(records, team_id) -> dict:
             continue
         n_series += 1
         seen_team: set[str] = set()
+        locked_before: set[str] = set()  # picked by either team in earlier games: not open any more
+        team_champs = {c for g in gl for s in ("blue", "red") if g[s]["team_id"] == team_id for c in picks_of(g, s)}
         mine = {g["game_in_series"]: g for g in gl if team_id in (g["blue"]["team_id"], g["red"]["team_id"])}
         if 1 in mine and 3 in mine:
             g1 = mine[1]
@@ -188,12 +198,14 @@ def fearless_profile(records, team_id) -> dict:
             row["picks"] += len(ps)
             row["new_champs"] += sum(1 for c in ps if c not in seen_team)
             row["pick_counter"].update(ps)
+            row["open"].update(team_champs - locked_before)  # games where each champion could still have been picked
             seen_team.update(ps)
+            locked_before.update(picks_of(g))
     out = []
     for gnum in sorted(rows):
         r = rows[gnum]
         out.append({"game": gnum, "games": r["games"], "win": rate(r["wins"], r["games"]),
-                    "top_picks": [{"champion": c, "count": v} for c, v in r["pick_counter"].most_common(6)],
+                    "top_picks": [{"champion": c, "count": v, "open": r["open"][c]} for c, v in r["pick_counter"].most_common(6)],
                     "distinct_picks": len(r["pick_counter"])})
     return {"fearless_series": n_series, "by_game": out, "includes_sweeps": True,
             "game1_of_game3_series": rate(*g1_in_g3), "game3_of_game3_series": rate(*g3_in_g3)}
@@ -225,15 +237,21 @@ def _next_games(records, team_id=None):
     return out
 
 
-def tilt(records, team_id) -> dict:
+TILT_SINCE = "2026-01-01"  # from 2026 first selection is the right to choose side or draft order, so older games are not comparable
+
+
+def tilt(records, team_id, since: str = TILT_SINCE) -> dict:
     """How the team drafts in the game right after it lost one, next to the game right after it won one (same series, all history).
 
-    Three tells: who had first selection (the team that just lost usually gets the choice, so its own pick is compared with
-    the league), whether they won, and whether their first pick of the game was one of their 10 most picked champions so far.
+    Three tells: who picked first (the draft shows who picked first, not who chose it; under the 2026 rules the team that just
+    lost usually chooses, so its own rate is compared with other teams in the same league(s), same period), whether they won,
+    and whether their first pick of the game was one of their 10 most picked champions so far.
     Later games of a Fearless series lock comfort champions for everyone, so each group shows its average game number."""
-    games = _next_games(records, team_id)
+    era = [r for r in records if r["date"] >= since]
+    leagues = {r.get("event", "").split(" - ")[0] for r in era if team_id in (r["blue"]["team_id"], r["red"]["team_id"])}
+    games = _next_games(era, team_id)
     g = {k: [x for x in games if x["after"] == k] for k in ("loss", "win")}
-    league = [x for x in _next_games(records) if x["after"] == "loss"]
+    league = [x for x in _next_games([r for r in era if r.get("event", "").split(" - ")[0] in leagues]) if x["after"] == "loss"]
     league_fs = sum(x["first_selection"] for x in league) / len(league) if league else None
 
     def r_(rows, key):
@@ -248,7 +266,7 @@ def tilt(records, team_id) -> dict:
         return "clear difference" if a["lo"] > b["hi"] or b["lo"] > a["hi"] else "no clear difference"
 
     fs = r_(g["loss"], "first_selection")
-    tells = [{"key": "first_selection", "what": "had first selection", "after_loss": fs, "after_win": r_(g["win"], "first_selection"),
+    tells = [{"key": "first_selection", "what": "picked first", "after_loss": fs, "after_win": r_(g["win"], "first_selection"),
               "league_after_loss": league_fs, "verdict": verdict(fs, p=league_fs)}]
     for key, what in (("won", "won that game"), ("comfort_open", "opened with a top-10 champion")):
         a, b = r_(g["loss"], key), r_(g["win"], key)
@@ -257,6 +275,7 @@ def tilt(records, team_id) -> dict:
                   "top_picks": [{"champion": c, "count": n} for c, n in Counter(c for x in v for c in x["picks"]).most_common(4)]}
               for k, v in g.items()}
     return {"after_loss": groups["loss"], "after_win": groups["win"], "min_games": TILT_MIN, "tells": tells,
+            "since": since, "leagues": sorted(x for x in leagues if x),
             "enough": min(len(v) for v in g.values()) >= TILT_MIN}
 
 

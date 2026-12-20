@@ -18,7 +18,7 @@ The README explains what War Room does. This file holds the detail behind it: ho
    - Pick score = our own comfort plus model strength.
    - On the draft board, the roles of our picked champions are found by assigning them to distinct roles that maximise their role frequencies, so a flex pick is placed where the team needs it. A flex pick can still land in the wrong role, and the coach can set it by hand. The other side's roles are guesses and are not shown.
    - Locked Fearless champions are never suggested.
-6. **Series plan** (`recommend.plan_series`): for each role, our best champions by comfort plus model strength, tagged early, hold or contested from the opponent's contest score: how often they pick the champion plus half of how often they ban it. A champion with a contest score above 0.25 is never tagged hold.
+6. **Series plan** (`recommend.plan_series`): for each role, our best champions by comfort plus model strength, tagged play early, save or expect competition from the opponent's contest score: how often they pick the champion plus half of how often they ban it. A champion with a contest score above 0.25 is never tagged hold.
 7. **App** (`warroom/app.py`, `web/index.html`): a standard-library HTTP server and one dependency-free HTML page. No network calls, no language model at runtime, no paid API.
 
 ## Model test
@@ -51,15 +51,17 @@ Plays the rest of a best-of-N 2,000 times with a fixed seed, starting from the b
 
 - Opponent picks: one champion per role. The weight of a champion is its (champion, role) count in the opponent's last 40 games, shrunk toward the league's share of that role with a prior worth 8 games, so it can still pick off-history champions.
 - Bans: each side draws five from its own bans over games with a full ban log. Bans last one game.
-- Our picks: the five plan champions per role, early and contested first, hold last. The comparison spends the best score first. When none is open, the role goes off plan and we do not guess the champion.
-- Pick order is the standard 10-pick order; who picks first is a coin flip each game. Both teams fill roles in a random order.
-- Output per role and game: the share of simulated series where the role had no plan champion left; and which plan champions the opponent most often picks before we play them.
+- Our picks: the five plan champions per role, early and contested first, save last. The comparison spends the best score first. When none of the five is open, the role takes a legal fallback (next champion from our own pool for the role, then a popular league pick) and it is locked like any pick.
+- The full draft order is played: three bans each, three picks, two bans each, two picks, with first selection a coin flip each game. Both teams fill roles in a random order. We never ban our own named champions.
+- Fair comparison: each series has a fixed opponent scenario (one random stream per game and decision), so the plan and the best-first order face identical opponents. The headline shows their difference with a standard error.
+- Save one pick (`simulate.save_one_pick`, `/api/save_pick`): one variant per named champion of a role is forced into the first remaining game (or someone outside the five), every other pick follows the plan. Output: chance the forced champion is open at our turn, chance none of the five is open in the last game, and each named champion's chance of being open then.
+- Output per role and game: the share of simulated series where none of the role's five named champions was open at our pick; and which plan champions the opponent most often picks before we play them.
 
 ## Tilt tells (`scout.tilt`)
 
-Every game that follows the team's previous game in the same series, split by that game's result, over all history, in date order.
+Every game that follows the team's previous game in the same series, split by that game's result, from 2026 on (the first-selection rules changed that season), in date order.
 
-- First selection after a loss is compared with the league (the team that just lost usually chooses). A clear call needs the 95% Wilson range to leave out the league rate.
+- "Picked first" after a loss is compared with other teams in the same league(s) over the same period. The draft shows who picked first, not who chose it (under the 2026 rules the choice is side or draft order). A clear call needs the 95% Wilson range to leave out the league rate.
 - Win rate and "opened with a top-10 champion" (their first pick was one of their 10 most picked before that game, once they have 50 picks) compare after-loss with after-win. A clear call needs the two 95% ranges not to overlap.
 - Below 8 games in a group: "not enough data".
 
@@ -67,6 +69,7 @@ Every game that follows the team's previous game in the same series, split by th
 
 - The draft adds no measurable predictive gain over team strength (see the model test). The model is there to explain a draft, not to call a winner.
 - Ban impact on the draft board is a ranking score, not a calibrated probability.
+- Replays: loading a played series sets `as_of` to that game's start, and the model, pools and recommendations only use earlier games. The plan uses one player per role (most games in the window); `players` in the API picks a substitute.
 - The plan's contest score adds how often the opponent picks a champion to half of how often they ban it. It ranks champions; it is not a rate.
 - The Scout panels use different windows. The main findings use the last N games with the side filter. The by-side table splits the last N games of both sides. The Fearless table uses all history. Each panel says which.
 - Fearless detection is inferred from picks, not from event metadata. Two games with no repeat is weaker evidence than three.

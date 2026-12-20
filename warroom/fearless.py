@@ -90,6 +90,7 @@ def series_starts(records: list[dict], limit: int = 30) -> list[dict]:
     out = []
     for g in series[:limit]:
         locked: list[str] = []
+        winners: list[str] = []  # team id that won each earlier game
         for i, r in enumerate(g):
             if i >= 2:
                 out.append({"series_id": r["series_id"], "game": i + 1, "blue": r["blue"]["team_id"],
@@ -97,6 +98,9 @@ def series_starts(records: list[dict], limit: int = 30) -> list[dict]:
                             # the side that picks first holds first selection, whatever the map side
                             "best_of": series_best_of(g),
                             "first_selection": next((d["side"] for d in r["draft"] if d["action"] == "pick"), "blue"),
-                            "date": r["date"][:10], "event": r["event"]})
+                            "date": r["date"][:10], "event": r["event"],
+                            # a replay may only use what was known before this game was played
+                            "as_of": r["date"], "winners": list(winners)})
             locked += picks_of(r)
+            winners.append(r[r["winner_side"]]["team_id"])
     return out
