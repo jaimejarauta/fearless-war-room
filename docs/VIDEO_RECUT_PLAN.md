@@ -1,6 +1,6 @@
 # Video recut plan (save one Game 5 pick)
 
-Done 2026-12-20: v3 (1:36, out/fearless-war-room-demo-v3.mp4, commit 3eefb54) uploaded unlisted as https://youtu.be/k87680vyV0c and set as the Devpost video. Old v4 o1TRRdW6nM4 superseded. Submissions can be edited until 2027-01-12 11:00 PST (20:00 Madrid).
+Done 2026-12-20: v3 (1:36, out/fearless-war-room-demo-v3.mp4, commit 3eefb54) uploaded (public, Devpost requires it) as https://youtu.be/k87680vyV0c and set as the Devpost video. Old v4 o1TRRdW6nM4 superseded. Submissions can be edited until 2027-01-12 11:00 PST (20:00 Madrid).
 
 Idea: one decision a coach can repeat. Cut the win gauge, the G2 after-loss story and the tab tour.
 
