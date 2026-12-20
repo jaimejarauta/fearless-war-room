@@ -46,3 +46,37 @@ NARR = {
         P(f"{FW} War Room. Know what the other team repeats, and which champions to save for the last games."),
     ],
 }
+
+# Recut (VIDEO_RECUT_PLAN.md): one decision, save a jungler for game 5. Numbers are re-checked against the page in recut.py.
+NAAF, WUK = "[Naafiri](/nɑfˈiɹi/)", "[Wukong](/wˈukɔŋ/)"
+NARR_V2 = {
+    "open": [
+        P(f"In a {FW} series, every champion played is gone for good."),
+        P("Can you see game 5 coming before game 1?"),
+    ],
+    "table": [
+        P("We list five jungle champions, and what the other team did with each: its picks and bans, out of its games."),
+    ],
+    "sim": [
+        P("We play the series out again and again, with the other team drafting from its own habits."),
+        P("In about 7 in 10, none of our five jungle champions is open at game 5."),
+        P("The other team may have picked or banned them, or we may have used them ourselves."),
+    ],
+    "save": [
+        P(f"Now one decision. If we play {NAAF} in game 1, what is left?"),
+        P(f"{WUK} is the one most likely to survive."),
+        P("The table shows, for each champion, how often it is still open at our game 5 pick."),
+        P("Play any of the five in game 1, and none is open in game 5 in about 7 series in 10. Play someone outside the five, and that drops to 38%."),
+        P("The honest result is that using any of the five early costs about the same. The picture is the contrast with playing outside them."),
+        P("Change the pick, and the answer changes."),
+        P("Every number shows what it assumes."),
+    ],
+    "replay": [
+        P("You can also replay a real series on the Draft board."),
+        P("It opens at a later game, with the earlier picks locked, and uses only games played before it."),
+    ],
+    "end": [
+        P("We do not claim this beats picking the best champion first; the gap is small."),
+        P("It gives a coach one decision, with the evidence behind it."),
+    ],
+}
